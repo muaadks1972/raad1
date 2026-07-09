@@ -622,10 +622,7 @@ async def list_exam_questions(user: dict = Depends(current_user)):
     q: dict = {}
     if user.get("role") == "teacher":
         q["teacher_id"] = user["id"]
-    docs = await db.exam_questions.find(q).sort("created_at", -1).to_list(500)
-    # strip file_data before returning
-    for d in docs:
-        d.pop("file_data", None)
+    docs = await db.exam_questions.find(q, {"file_data": 0}).sort("created_at", -1).to_list(500)
     return clean_list(docs)
 
 
