@@ -502,7 +502,7 @@ async def list_grades(
 
 @api.post("/grades")
 async def create_grade(body: GradeIn, user: dict = Depends(current_user)):
-    if body.grade_type not in ("daily", "monthly", "exam"):
+    if body.grade_type not in ("daily", "monthly", "exam", "category"):
         raise HTTPException(status_code=400, detail="نوع درجة غير معروف")
     doc = {
         "id": new_id(),
