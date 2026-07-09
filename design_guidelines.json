@@ -1,0 +1,115 @@
+{
+  "theme": "light_and_dark",
+  "direction": "rtl",
+  "typography": {
+    "headings": {
+      "family": "Kufam, sans-serif",
+      "weights": ["400", "700"],
+      "usage": "Use tight letter spacing for Arabic. Use Kufam for all page titles, card titles, and widget headers to provide a distinctive, structured look."
+    },
+    "body": {
+      "family": "IBM Plex Sans Arabic, sans-serif",
+      "weights": ["400", "500", "600"],
+      "usage": "Crisp and legible. Mandatory for data tables, grade numbers, formulas, and UI text."
+    },
+    "scale": {
+      "h1": "text-3xl sm:text-4xl font-bold tracking-tight",
+      "h2": "text-2xl sm:text-3xl font-bold",
+      "h3": "text-xl sm:text-2xl font-semibold",
+      "h4": "text-lg font-medium",
+      "body": "text-base",
+      "small": "text-sm text-muted-foreground"
+    }
+  },
+  "colors": {
+    "archetype": "Earthy Academic & Swiss Hybrid",
+    "light": {
+      "background": "#FAFAF8",
+      "surface": "#FFFFFF",
+      "primary": "#0B2545",
+      "primary_foreground": "#FFFFFF",
+      "accent": "#C84B31",
+      "border": "#E5E5E0",
+      "text": "#1E2227",
+      "muted": "#737373"
+    },
+    "dark": {
+      "background": "#0F1115",
+      "surface": "#1A1D23",
+      "primary": "#C84B31",
+      "primary_foreground": "#FFFFFF",
+      "accent": "#F59E0B",
+      "border": "#2D323B",
+      "text": "#F8FAFC",
+      "muted": "#94A3B8"
+    },
+    "grade_thresholds": {
+      "excellent": "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800",
+      "warning": "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border border-amber-200 dark:border-amber-800",
+      "failing": "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400 border border-red-200 dark:border-red-800"
+    }
+  },
+  "layouts": {
+    "global": "RTL orientation (dir='rtl'). Sidebar on the right. Main content on the left.",
+    "dashboard_grid": "High Density Grid. Base: grid-cols-1 md:grid-cols-3 lg:grid-cols-4. Gap: gap-4 or gap-6. Every pixel must be utilized.",
+    "spacing_strategy": "Generous padding around structural elements (p-6, p-8) and cards, but highly dense inside DataTables for grade entry (p-1 or p-2 per cell) to mimic Excel efficiency.",
+    "corners": "Rounded-md (6px) maximum. Keep edges relatively sharp to convey academic authority and structure."
+  },
+  "components": {
+    "sidebar": "Fixed on the right side. Contains logo, school name (متوسطة كريمة أل البيت), and navigation links. Uses solid background with a 1px border on the left (border-l).",
+    "tables": "shadcn Table. Must support sticky right column for student names. Hover states on rows. Embed shadcn Input fields inside cells for inline grade editing.",
+    "report_builder": "Grid with draggable or selectable columns. Card-based layout for selecting variables (Daily, Monthly, Exam).",
+    "cards": "Flat background, 1px subtle border, no shadow by default. Hover adds subtle lift (-translate-y-1) and shadow-lg.",
+    "footer": "Must contain 'تطوير المهندس معاد كاظم' (Developed by Eng. Maad Kadhim) clearly visible at the bottom of the layout."
+  },
+  "visual_enhancers": {
+    "surfaces": "Grid Borders for data-heavy sections (exposing the skeleton). Solid backgrounds for headers.",
+    "motion": "Minimalist micro-interactions. Hover states for all table rows and buttons.",
+    "icons": "lucide-react. Ensure directional icons (arrows, chevrons) are visually flipped for RTL layouts."
+  },
+  "image_urls": [
+    {
+      "category": "login_background",
+      "url": "https://images.unsplash.com/photo-1584750153892-38414eb8e76a",
+      "description": "Red brick academic building, used as an atmospheric background for the auth/login page with a heavy dark overlay."
+    },
+    {
+      "category": "brand_logo_placeholder",
+      "url": "https://images.unsplash.com/photo-1638864616270-64041b699a50?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2OTV8MHwxfHNlYXJjaHwyfHx1bml2ZXJzaXR5JTIwYWJzdHJhY3QlMjBnZW9tZXRyaWMlMjBsb2dvfGVufDB8fHx8MTc4MjY0MTMzNHww&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract geometric shape to represent the school's logo in the sidebar if real logo is missing."
+    },
+    {
+      "category": "teacher_avatar",
+      "url": "https://images.pexels.com/photos/8154931/pexels-photo-8154931.jpeg",
+      "description": "Professional teacher avatar for profile mockups and user menu."
+    }
+  ],
+  "accessibility": {
+    "contrast": "Ensure text contrast meets APCA/WCAG standards. Grade colored cells must use appropriate text contrast (dark text on light bg, light text on dark bg).",
+    "focus": "Clear focus rings (ring-2 ring-primary ring-offset-2) on all grade inputs for fast, accessible keyboard entry by teachers."
+  },
+  "instructions_to_main_agent": [
+    "Apply `dir=\"rtl\"` to the HTML tag and ensure Tailwind's logical properties (e.g., `ms-`, `me-`, `ps-`, `pe-`, `border-l-`, `border-r-`) are used correctly.",
+    "Do NOT use `transparent` backgrounds for headers, dialogs, or dropdowns. Always use solid or heavily blurred (backdrop-blur-xl bg-background/80) surfaces.",
+    "Grade entry tables should feel like Excel: dense, input-ready, clear borders. Use input fields directly in the table cells for rapid data entry.",
+    "Use `sonner` for all success/error toasts (e.g., 'Grades saved', 'Backup created').",
+    "In the Custom Report Builder, create a functional UI to select columns (Student Name, Daily, Monthly, Final) and export format (PDF/DOCX).",
+    "Ensure the developer credit 'تطوير المهندس معاد كاظم' is placed in the global footer.",
+    "Implement light/dark mode toggle using next-themes or equivalent React context.",
+    "Add visual warnings (e.g., an alert icon or red outline) for students without grades.",
+    "Build a 'Formulas' page for teachers to define how final grades are computed from daily/monthly/exam scores.",
+    "Ensure the UI layout flips naturally for RTL. The sidebar must be on the right, and the main content on the left."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "You tend to converge toward generic outputs. Make creative, distinctive frontends that surprise and delight.",
+    "Do not use dark colors as gradients.",
+    "Don't make generic centered layouts. Create depth through layered design elements with z-index hierarchy.",
+    "You MUST NOT apply universal transition (transition: all). Add transitions for specific properties.",
+    "You MUST NOT center align the app container. Text aligns right for RTL.",
+    "Always use modern button styles, sharp or slightly rounded with interaction animations.",
+    "NEVER use AI assistant Emoji characters.",
+    "Every interaction needs micro-animations.",
+    "Use 2-3x more spacing than feels comfortable for structural elements, but dense spacing for tables.",
+    "All interactive and key informational elements MUST include a `data-testid` attribute in kebab-case."
+  ]
+}
