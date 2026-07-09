@@ -64,23 +64,8 @@ export default function Layout() {
         </header>
 
         <div className="flex flex-1 min-h-0">
-          {/* Content area */}
-          <div className="flex-1 min-w-0 overflow-x-auto">
-            <div className="p-6 lg:p-8">
-              <Outlet />
-            </div>
-            <footer className="border-t border-border py-4 text-center text-xs text-muted-foreground">
-              <div className="flex items-center justify-center gap-2">
-                <Sparkles className="h-3 w-3" />
-                <span>تطوير المهندس معاد كاظم</span>
-                <span className="opacity-50">·</span>
-                <span>© {new Date().getFullYear()} متوسطة كريمة أل البيت</span>
-              </div>
-            </footer>
-          </div>
-
-          {/* Right sidebar (RTL) */}
-          <aside className="w-64 border-l border-border bg-card/40 hidden lg:block" data-testid="sidebar">
+          {/* Right sidebar (RTL) — placed FIRST so it renders at RTL start (right side) */}
+          <aside className="w-64 border-e border-border bg-card/40 hidden lg:block shrink-0" data-testid="sidebar">
             <nav className="p-4 space-y-1 sticky top-16">
               {items.map(({ to, label, icon: Icon, testid }) => (
                 <NavLink
@@ -99,6 +84,21 @@ export default function Layout() {
               ))}
             </nav>
           </aside>
+
+          {/* Content area */}
+          <div className="flex-1 min-w-0 overflow-x-auto">
+            <div className="p-6 lg:p-8">
+              <Outlet />
+            </div>
+            <footer className="border-t border-border py-4 text-center text-xs text-muted-foreground">
+              <div className="flex items-center justify-center gap-2">
+                <Sparkles className="h-3 w-3" />
+                <span>تطوير المهندس معاد كاظم</span>
+                <span className="opacity-50">·</span>
+                <span>© {new Date().getFullYear()} متوسطة كريمة أل البيت</span>
+              </div>
+            </footer>
+          </div>
         </div>
       </main>
     </div>
