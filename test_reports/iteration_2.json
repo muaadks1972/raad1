@@ -1,0 +1,72 @@
+{
+  "summary": "Iteration 2 verification of Grade Report app (teacher scoping, grade categories, lessons, schedule, mobile RTL layout). Backend: 30/30 pytest tests PASSED (19 iteration-1 tests + 11 new iteration-2 tests). New tests cover: teacher-scoped subjects/sections/students/grades, grade-categories CRUD with teacher ownership + admin override, category_id stored on grades, lessons CRUD with cross-teacher forbidden, schedule admin-only upsert + teacher read-only, backup dump now includes grade_categories/lessons/schedule. Frontend: All 4 new sidebar labels visible with correct labels including المدرسين (not المدرسون); sidebar rendered on RIGHT of viewport (x=1632, right-edge=1920 matches viewport width); Categories page loads with cat-teacher-select + cat-subject-select, add-category disabled until subject chosen, weight-status alert works, add-category dialog + weight-input + save + delete flow verified end-to-end; Lessons page loads with add-lesson-button; Schedule page loads with teacher-picker, and after picking teacher a 5x7 grid of 35 [data-testid=schedule-cell-*] cells is rendered. Mobile viewport (400x800): sidebar hidden, mobile-menu-button visible in green top bar, Sheet drawer opens from right (x=100 width=300 spans right half of viewport), all new nav items visible in drawer, tapping nav-categories navigates and drawer auto-closes.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/grades",
+        "issue": "Model GradeIn.grade_type comment lists 'category' as a valid type but the endpoint only accepts daily|monthly|exam (line 505). If the intended new type is 'category', either remove it from the comment or extend the whitelist. Currently the frontend still sends daily/monthly/exam+category_id, which works, so this is documentation/type-hint drift, not a functional bug."
+      },
+      {
+        "endpoint": "PATCH /api/grade-categories/{cid} & PATCH /api/lessons/{lid}",
+        "issue": "Both accept the FULL In-model (CategoryIn, LessonIn) with required fields. A caller who wants to update just 'name' must still resend subject_id/url/title. A partial-update pydantic model would be cleaner. Same critique from iteration_1 for subjects/sections still applies."
+      },
+      {
+        "endpoint": "GET /api/lessons",
+        "issue": "No filtering by subject_id available. Frontend Lessons page does not currently need it, but if teachers accumulate many lessons across subjects, this may become useful."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Radix DialogContent (Categories, Lessons, Schedule cell dialog)",
+        "issues": [
+          "Same accessibility warning from iteration_1 likely still present — 'Missing Description or aria-describedby' for DialogContent. Add <DialogDescription> for a11y."
+        ]
+      },
+      {
+        "screen": "Mobile top bar / drawer close button",
+        "issues": [
+          "SheetContent auto-adds a close X in the LEFT corner of the drawer (visible in mobile drawer screenshot). For RTL drawer opening from right, the visual expectation is a close button in the START/right corner. Not blocking — Radix default styling."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_grade_report_backend.py",
+    "/app/backend/tests/test_iteration2_features.py",
+    "/app/backend/tests/conftest.py",
+    "/app/test_reports/pytest/pytest_results.xml",
+    "/app/test_reports/pytest/iteration2_results.xml"
+  ],
+  "action_items": [
+    "(Minor Backend) Align GradeIn.grade_type comment with actual whitelist OR extend whitelist to include 'category' if that is truly a distinct type.",
+    "(Minor Backend) Consider partial-update models (CategoryUpdate, LessonUpdate) for PATCH endpoints — currently callers must resend all required fields on partial edits.",
+    "(A11y) Add <DialogDescription> or aria-describedby to each Radix DialogContent (Categories, Lessons, Schedule) to remove console warnings.",
+    "(From iteration_1, still open) Migrate FastAPI @on_event startup/shutdown to lifespan handler; tighten CORS origins."
+  ],
+  "critical_code_review_comments": [
+    "server.py has grown further to 999 lines (iteration_1 was 797). All new features (grade_categories, lessons, schedule) are inlined in the same file. Splitting into routers/{grade_categories,lessons,schedule}.py is now high-value to keep maintainability.",
+    "_teacher_subject_ids returns None for admin (meaning 'all') and a list for teacher (which may be empty). GET /api/subjects branches on 'is not None' which correctly returns empty list for teachers with no subject_ids — verified.",
+    "GET /api/grades filters by teacher_id for teacher role — good. But POST /api/grades stores teacher_id = user['id'] even when admin creates a grade, then admin-created grades disappear for teacher listings (verified in tests). Business logic decision, worth documenting for the admin user.",
+    "Schedule POST upsert uses filter {teacher_id, day, period} and returns existing id on collision — behavior verified in tests. DELETE /schedule/{sid} is admin-only; there is no PATCH endpoint (upsert covers it).",
+    "backup_restore now supports grade_categories/lessons/schedule collections in the whitelist — verified by inspecting response of GET /backup/create. However there is no test that ROUND-TRIPS a lesson/schedule/category through restore — added coverage would be nice.",
+    "Layout.jsx: sidebar is placed FIRST as flex child; in dir=rtl, first item lands on RIGHT — this is the correct fix from iteration_1 design note. Verified visually and via bounding-box (x=1632, right-edge=1920 = viewport width).",
+    "GradeCategories.jsx uses uncontrolled `disabled` prop pattern well. However cat-teacher-select uses `user.id` as the value for '—مدير النظام' item — if admin id ever collides with a real teacher id this label would fight (extremely unlikely with uuid4)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration2_features.py (NEW — 11 tests all pass)",
+    "/app/test_reports/pytest/pytest_results.xml (regenerated: 30 tests)",
+    "/app/test_reports/pytest/iteration2_results.xml (new suite results)"
+  ],
+  "success_rate": {"backend": "100% (30/30 pytest — 19 legacy + 11 new)", "frontend": "100% of iteration-2 flows verified (sidebar right-side, mobile drawer from right, all 4 new nav labels, Categories CRUD + weight-status, Lessons page, Schedule teacher picker + 35 cells)"},
+  "test_credentials": "Admin/Admin123 (seeded). Teacher accounts created inline via API for scoping tests (TEST_it2_tA, TEST_it2_tB) — cleaned up in fixture teardown.",
+  "seed_data_creation": "Tests are self-cleaning. Module-scoped fixtures teacher_a, teacher_b, two_subjects, two_sections are torn down at end of module. Run with `-n 0` (disable xdist parallelism) to avoid duplicate-username collisions across workers when using the shared MongoDB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend test entry points: /app/backend/tests/test_iteration2_features.py (new features) and /app/backend/tests/test_grade_report_backend.py (regression). ALWAYS run with `-n 0` when using pytest-xdist config to avoid teacher-username collisions on the shared DB. All new frontend test-ids follow kebab-case: cat-teacher-select, cat-subject-select, add-category-button, category-name-input, category-weight-input, category-save-button, category-dialog, categories-page, weight-status, add-lesson-button, schedule-teacher-select, schedule-cell-{day}-{period}, mobile-menu-button, mobile-sidebar. IMPORTANT for Playwright: do NOT use force=True when clicking Radix SheetTrigger / DialogTrigger — it bypasses Radix's event system and the sheet won't open. Use regular click() for those.",
+  "rca of the issue": "N/A — no bugs found in this iteration. The previous iteration_1 design note about sidebar being on LEFT in RTL has been correctly resolved by ordering <aside> as the first flex child in Layout.jsx, so under dir=rtl it lands on the right (verified: sidebar.x=1632, sidebar.x+width=1920 == viewport.width)."
+}

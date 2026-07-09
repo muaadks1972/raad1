@@ -89,9 +89,40 @@ export function validateFormula(expr) {
   }
 }
 
-/** Compute final grade + color class from grades map + formula */
-export function computeFinal(grades, formula, thresholds, maxScore) {
+/** Compute final grade + color class from grades map + formula OR categories */
+export function computeFinal(grades, formula, thresholds, maxScore, categories) {
   const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+
+  // If categories are defined, use weighted sum by category
+  if (categories && categories.length > 0) {
+    const catGrades = {};
+    grades.forEach((g) => {
+      if (g.category_id) (catGrades[g.category_id] = catGrades[g.category_id] || []).push(g.score);
+    });
+    let total = 0;
+    let totalWeight = 0;
+    const perCat = {};
+    categories.forEach((c) => {
+      const scores = catGrades[c.id] || [];
+      const a = avg(scores);
+      const catMax = c.max_score || maxScore || 100;
+      const w = Number(c.weight) || 0;
+      perCat[c.id] = { avg: a, weight: w, max: catMax };
+      // Normalize category score to percentage, then apply weight, then scale to maxScore
+      const pct = catMax > 0 ? (a / catMax) : 0;
+      total += pct * w;
+      totalWeight += w;
+    });
+    // Final scaled to maxScore
+    const finalPct = totalWeight > 0 ? total / totalWeight : 0;
+    const final = finalPct * (maxScore || 100);
+    // Also compute legacy daily/monthly/exam for backward display
+    const daily = avg(grades.filter((g) => g.grade_type === "daily").map((g) => g.score));
+    const monthly = avg(grades.filter((g) => g.grade_type === "monthly").map((g) => g.score));
+    const exam = avg(grades.filter((g) => g.grade_type === "exam").map((g) => g.score));
+    return { daily, monthly, exam, final: Math.round(final * 100) / 100, perCat };
+  }
+
   const daily = avg(grades.filter((g) => g.grade_type === "daily").map((g) => g.score));
   const monthly = avg(grades.filter((g) => g.grade_type === "monthly").map((g) => g.score));
   const exam = avg(grades.filter((g) => g.grade_type === "exam").map((g) => g.score));
@@ -100,7 +131,7 @@ export function computeFinal(grades, formula, thresholds, maxScore) {
   try {
     final = formula ? safeEvalFormula(formula, { daily, monthly, exam, max }) : 0;
   } catch { final = 0; }
-  return { daily, monthly, exam, final: Math.round(final * 100) / 100 };
+  return { daily, monthly, exam, final: Math.round(final * 100) / 100, perCat: {} };
 }
 
 export function gradeColorClass(score, thresholds, maxScore) {

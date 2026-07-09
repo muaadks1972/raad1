@@ -25,6 +25,7 @@ export default function Grades() {
   const [students, setStudents] = useState([]);
   const [grades, setGrades] = useState([]);
   const [formulas, setFormulas] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [selSection, setSelSection] = useState("");
   const [selSubject, setSelSubject] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -48,6 +49,13 @@ export default function Grades() {
       .then((r) => setStudents(r.data))
       .catch((e) => toast.error(apiError(e)));
   }, [selSection]);
+
+  useEffect(() => {
+    if (!selSubject) { setCategories([]); return; }
+    api.get("/grade-categories", { params: { subject_id: selSubject } })
+      .then((r) => setCategories(r.data))
+      .catch(() => setCategories([]));
+  }, [selSubject]);
 
   useEffect(() => {
     if (!selSection || !selSubject) { setGrades([]); return; }
@@ -76,17 +84,27 @@ export default function Grades() {
   const stats = useMemo(() => {
     const finals = perStudent
       .filter((r) => r.grades.length > 0)
-      .map((r) => computeFinal(r.grades, formula?.formula || "(daily+monthly+exam)/3", thresholds, maxScore).final);
+      .map((r) => computeFinal(r.grades, formula?.formula || "(daily+monthly+exam)/3", thresholds, maxScore, categories).final);
     if (!finals.length) return { avg: 0, min: 0, max: 0 };
     return {
       avg: (finals.reduce((a, b) => a + b, 0) / finals.length).toFixed(2),
       min: Math.min(...finals),
       max: Math.max(...finals),
     };
-  }, [perStudent, formula, thresholds, maxScore]);
+  }, [perStudent, formula, thresholds, maxScore, categories]);
+
+  const gradeLabel = (g) => {
+    if (g.category_id) {
+      const cat = categories.find((c) => c.id === g.category_id);
+      if (cat) return cat.name;
+    }
+    const key = `${g.student_id}::${g.grade_type}`;
+    const total = gradeSeqCount[key] || 1;
+    if (total <= 1) return GRADE_TYPE_LABEL[g.grade_type];
+    return `${GRADE_TYPE_LABEL[g.grade_type]} ${gradeSeqMap[g.id]}`;
+  };
 
   const gradeSeqMap = useMemo(() => {
-    // For each (student_id, grade_type), assign sequential number by ascending exam_date+created_at
     const byGroup = {};
     grades.forEach((g) => {
       const key = `${g.student_id}::${g.grade_type}`;
@@ -109,14 +127,16 @@ export default function Grades() {
     return c;
   }, [grades]);
 
-  const gradeLabel = (g) => {
-    const total = gradeSeqCount[`${g.student_id}::${g.grade_type}`] || 1;
-    if (total <= 1) return GRADE_TYPE_LABEL[g.grade_type];
-    return `${GRADE_TYPE_LABEL[g.grade_type]} ${gradeSeqMap[g.id]}`;
-  };
-
   const openAdd = (studentId) => {
-    setAddForm({ grade_type: "daily", score: "", exam_date: new Date().toISOString().slice(0, 10), note: "", student_id: studentId });
+    const defaultCat = categories[0];
+    setAddForm({
+      grade_type: defaultCat ? "category" : "daily",
+      category_id: defaultCat?.id || "",
+      score: "",
+      exam_date: new Date().toISOString().slice(0, 10),
+      note: "",
+      student_id: studentId,
+    });
     setAddOpen(true);
   };
 
@@ -128,6 +148,7 @@ export default function Grades() {
         subject_id: selSubject,
         section_id: selSection,
         grade_type: addForm.grade_type,
+        category_id: addForm.category_id || null,
         score: parseFloat(addForm.score),
         exam_date: addForm.exam_date,
         note: addForm.note,
@@ -249,7 +270,7 @@ export default function Grades() {
                 <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">لا يوجد طلبة في الشعبة</TableCell></TableRow>
               ) : (
                 perStudent.map(({ student, grades }) => {
-                  const c = computeFinal(grades, formula?.formula || "(daily+monthly+exam)/3", thresholds, maxScore);
+                  const c = computeFinal(grades, formula?.formula || "(daily+monthly+exam)/3", thresholds, maxScore, categories);
                   const noGrades = grades.length === 0;
                   return (
                     <TableRow key={student.id} data-testid={`grade-row-${student.id}`} className={noGrades ? "bg-amber-50/50 dark:bg-amber-900/10" : ""}>
@@ -318,17 +339,35 @@ export default function Grades() {
         <DialogContent data-testid="add-grade-dialog">
           <DialogHeader><DialogTitle>إضافة درجة</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div>
-              <Label>نوع الدرجة</Label>
-              <Select value={addForm.grade_type} onValueChange={(v) => setAddForm({ ...addForm, grade_type: v })}>
-                <SelectTrigger data-testid="add-grade-type-select"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="daily">يومي</SelectItem>
-                  <SelectItem value="monthly">شهري</SelectItem>
-                  <SelectItem value="exam">امتحان</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {categories.length > 0 ? (
+              <div>
+                <Label>التصنيف</Label>
+                <Select
+                  value={addForm.category_id}
+                  onValueChange={(v) => setAddForm({ ...addForm, category_id: v, grade_type: "category" })}
+                >
+                  <SelectTrigger data-testid="add-grade-category-select"><SelectValue placeholder="اختر تصنيفاً" /></SelectTrigger>
+                  <SelectContent>
+                    {categories.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>{c.name} · {c.weight}%</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground mt-1">التصنيفات مأخوذة من صفحة &quot;تصنيف الامتحانات&quot;.</p>
+              </div>
+            ) : (
+              <div>
+                <Label>نوع الدرجة</Label>
+                <Select value={addForm.grade_type} onValueChange={(v) => setAddForm({ ...addForm, grade_type: v })}>
+                  <SelectTrigger data-testid="add-grade-type-select"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="daily">يومي</SelectItem>
+                    <SelectItem value="monthly">شهري</SelectItem>
+                    <SelectItem value="exam">امتحان</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div><Label>الدرجة</Label><Input data-testid="add-grade-score-input" type="number" step="0.5" value={addForm.score} onChange={(e) => setAddForm({ ...addForm, score: e.target.value })} /></div>
             <div><Label>التاريخ</Label><Input data-testid="add-grade-date-input" type="date" value={addForm.exam_date} onChange={(e) => setAddForm({ ...addForm, exam_date: e.target.value })} /></div>
             <div><Label>ملاحظة</Label><Textarea data-testid="add-grade-note-input" value={addForm.note} onChange={(e) => setAddForm({ ...addForm, note: e.target.value })} rows={2} /></div>

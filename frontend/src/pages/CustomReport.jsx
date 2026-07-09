@@ -150,7 +150,7 @@ export default function CustomReport() {
               ))}
             </div>
           </div>
-          <div><Label className="mb-2 block">المدرسون</Label>
+          <div><Label className="mb-2 block">المدرسين</Label>
             <div className="grid grid-cols-2 gap-2 max-h-32 overflow-auto p-3 rounded-md border border-border">
               {teachers.map((t) => (
                 <label key={t.id} className="flex items-center gap-2 text-sm cursor-pointer" data-testid={`cr-teacher-${t.id}`}>

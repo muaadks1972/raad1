@@ -72,7 +72,7 @@ export default function Teachers() {
   return (
     <div data-testid="teachers-page">
       <PageHeader
-        title="المدرسون"
+        title="المدرسين"
         description="إنشاء حسابات المدرسين وربطها بالمواد التدريسية"
         action={
           <Dialog open={open} onOpenChange={setOpen}>

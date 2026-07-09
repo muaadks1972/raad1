@@ -140,10 +140,11 @@ class GradeIn(BaseModel):
     student_id: str
     subject_id: str
     section_id: str
-    grade_type: str  # daily | monthly | exam
+    grade_type: str  # daily | monthly | exam | category
     score: float
     exam_date: str
     note: Optional[str] = None
+    category_id: Optional[str] = None
 
 
 class GradeUpdate(BaseModel):
@@ -151,6 +152,7 @@ class GradeUpdate(BaseModel):
     score: Optional[float] = None
     exam_date: Optional[str] = None
     note: Optional[str] = None
+    category_id: Optional[str] = None
 
 
 class FormulaIn(BaseModel):
@@ -301,9 +303,28 @@ async def delete_teacher(teacher_id: str, admin: dict = Depends(require_admin)):
 
 
 # ------------------------------------------------------------------ SUBJECTS
+async def _teacher_subject_ids(user: dict) -> Optional[List[str]]:
+    """Return list of subject IDs for a teacher (None for admin = all)."""
+    if user.get("role") == "admin":
+        return None
+    doc = await db.users.find_one({"id": user["id"]})
+    return (doc or {}).get("subject_ids") or []
+
+
+async def _teacher_section_ids(user: dict) -> Optional[List[str]]:
+    if user.get("role") == "admin":
+        return None
+    docs = await db.sections.find({"teacher_ids": user["id"]}).to_list(500)
+    return [d["id"] for d in docs]
+
+
 @api.get("/subjects")
 async def list_subjects(user: dict = Depends(current_user)):
-    docs = await db.subjects.find().to_list(500)
+    q: dict = {}
+    ids = await _teacher_subject_ids(user)
+    if ids is not None:
+        q["id"] = {"$in": ids}
+    docs = await db.subjects.find(q).to_list(500)
     return clean_list(docs)
 
 
@@ -336,7 +357,10 @@ async def delete_subject(subject_id: str, admin: dict = Depends(require_admin)):
 # ------------------------------------------------------------------ SECTIONS
 @api.get("/sections")
 async def list_sections(user: dict = Depends(current_user)):
-    docs = await db.sections.find().to_list(500)
+    q: dict = {}
+    if user.get("role") == "teacher":
+        q["teacher_ids"] = user["id"]
+    docs = await db.sections.find(q).to_list(500)
     return clean_list(docs)
 
 
@@ -372,6 +396,9 @@ async def list_students(section_id: Optional[str] = None, user: dict = Depends(c
     q: dict = {}
     if section_id:
         q["section_id"] = section_id
+    elif user.get("role") == "teacher":
+        sec_ids = await _teacher_section_ids(user)
+        q["section_id"] = {"$in": sec_ids or []}
     docs = await db.students.find(q).sort("full_name", 1).to_list(2000)
     return clean_list(docs)
 
@@ -466,6 +493,9 @@ async def list_grades(
         if date_to:
             rng["$lte"] = date_to
         q["exam_date"] = rng
+    if user.get("role") == "teacher":
+        # Teachers see only their own grades
+        q["teacher_id"] = user["id"]
     docs = await db.grades.find(q).sort("exam_date", -1).to_list(5000)
     return clean_list(docs)
 
@@ -483,6 +513,7 @@ async def create_grade(body: GradeIn, user: dict = Depends(current_user)):
         "score": body.score,
         "exam_date": body.exam_date,
         "note": body.note,
+        "category_id": body.category_id,
         "teacher_id": user["id"],
         "created_at": now_iso(),
     }
@@ -669,7 +700,7 @@ async def custom_report(body: CustomReportIn, user: dict = Depends(current_user)
 # ------------------------------------------------------------------ BACKUP
 @api.get("/backup/create")
 async def backup_create(admin: dict = Depends(require_admin)):
-    collections = ["users", "subjects", "sections", "students", "grades", "formulas", "exam_questions"]
+    collections = ["users", "subjects", "sections", "students", "grades", "formulas", "exam_questions", "grade_categories", "lessons", "schedule"]
     dump: Dict[str, Any] = {"version": 1, "created_at": now_iso(), "data": {}}
     for c in collections:
         docs = await db[c].find().to_list(50000)
@@ -694,7 +725,7 @@ async def backup_restore(file: UploadFile = File(...), admin: dict = Depends(req
     data = dump.get("data", {})
     counts: Dict[str, int] = {}
     for c, docs in data.items():
-        if c not in {"users", "subjects", "sections", "students", "grades", "formulas", "exam_questions"}:
+        if c not in {"users", "subjects", "sections", "students", "grades", "formulas", "exam_questions", "grade_categories", "lessons", "schedule"}:
             continue
         # preserve admin
         if c == "users":
@@ -777,6 +808,177 @@ async def export_access(admin: dict = Depends(require_admin)):
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="grade-report-access-{datetime.now().strftime("%Y%m%d")}.zip"'},
     )
+
+
+# ------------------------------------------------------------------ GRADE CATEGORIES
+class CategoryIn(BaseModel):
+    subject_id: str
+    name: str
+    weight: float = 0
+    max_score: Optional[float] = None
+    teacher_id: Optional[str] = None
+    order: int = 0
+
+
+@api.get("/grade-categories")
+async def list_categories(subject_id: Optional[str] = None, teacher_id: Optional[str] = None, user: dict = Depends(current_user)):
+    q: dict = {}
+    if subject_id:
+        q["subject_id"] = subject_id
+    if user.get("role") == "teacher":
+        q["teacher_id"] = user["id"]
+    elif teacher_id:
+        q["teacher_id"] = teacher_id
+    docs = await db.grade_categories.find(q).sort("order", 1).to_list(500)
+    return clean_list(docs)
+
+
+@api.post("/grade-categories")
+async def create_category(body: CategoryIn, user: dict = Depends(current_user)):
+    teacher_id = body.teacher_id or user["id"]
+    if user.get("role") == "teacher" and teacher_id != user["id"]:
+        raise HTTPException(status_code=403, detail="لا يمكنك إضافة تصنيف لمدرس آخر")
+    doc = {
+        "id": new_id(),
+        "teacher_id": teacher_id,
+        "subject_id": body.subject_id,
+        "name": body.name,
+        "weight": body.weight,
+        "max_score": body.max_score,
+        "order": body.order,
+        "created_at": now_iso(),
+    }
+    await db.grade_categories.insert_one(doc)
+    return clean(doc)
+
+
+@api.patch("/grade-categories/{cid}")
+async def update_category(cid: str, body: CategoryIn, user: dict = Depends(current_user)):
+    existing = await db.grade_categories.find_one({"id": cid})
+    if not existing:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    if user.get("role") == "teacher" and existing.get("teacher_id") != user["id"]:
+        raise HTTPException(status_code=403, detail="لا يمكن التعديل")
+    updates = body.model_dump(exclude_none=True)
+    if updates:
+        await db.grade_categories.update_one({"id": cid}, {"$set": updates})
+    doc = await db.grade_categories.find_one({"id": cid})
+    return clean(doc)
+
+
+@api.delete("/grade-categories/{cid}")
+async def delete_category(cid: str, user: dict = Depends(current_user)):
+    existing = await db.grade_categories.find_one({"id": cid})
+    if not existing:
+        return {"ok": True}
+    if user.get("role") == "teacher" and existing.get("teacher_id") != user["id"]:
+        raise HTTPException(status_code=403, detail="لا يمكن الحذف")
+    await db.grade_categories.delete_one({"id": cid})
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ LESSON LINKS
+class LessonIn(BaseModel):
+    title: str
+    url: str
+    description: Optional[str] = None
+    subject_id: Optional[str] = None
+
+
+@api.get("/lessons")
+async def list_lessons(teacher_id: Optional[str] = None, user: dict = Depends(current_user)):
+    q: dict = {}
+    if user.get("role") == "teacher":
+        q["teacher_id"] = user["id"]
+    elif teacher_id:
+        q["teacher_id"] = teacher_id
+    docs = await db.lessons.find(q).sort("created_at", -1).to_list(500)
+    return clean_list(docs)
+
+
+@api.post("/lessons")
+async def create_lesson(body: LessonIn, user: dict = Depends(current_user)):
+    doc = {
+        "id": new_id(),
+        "teacher_id": user["id"],
+        "title": body.title,
+        "url": body.url,
+        "description": body.description,
+        "subject_id": body.subject_id,
+        "created_at": now_iso(),
+    }
+    await db.lessons.insert_one(doc)
+    return clean(doc)
+
+
+@api.patch("/lessons/{lid}")
+async def update_lesson(lid: str, body: LessonIn, user: dict = Depends(current_user)):
+    existing = await db.lessons.find_one({"id": lid})
+    if not existing:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    if user.get("role") == "teacher" and existing.get("teacher_id") != user["id"]:
+        raise HTTPException(status_code=403, detail="لا يمكن التعديل")
+    await db.lessons.update_one({"id": lid}, {"$set": body.model_dump(exclude_none=True)})
+    doc = await db.lessons.find_one({"id": lid})
+    return clean(doc)
+
+
+@api.delete("/lessons/{lid}")
+async def delete_lesson(lid: str, user: dict = Depends(current_user)):
+    existing = await db.lessons.find_one({"id": lid})
+    if not existing:
+        return {"ok": True}
+    if user.get("role") == "teacher" and existing.get("teacher_id") != user["id"]:
+        raise HTTPException(status_code=403, detail="لا يمكن الحذف")
+    await db.lessons.delete_one({"id": lid})
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ SCHEDULE
+class ScheduleIn(BaseModel):
+    teacher_id: str
+    day: int  # 0=Sat, 1=Sun, ..., 6=Fri
+    period: int  # 1..8
+    subject_id: Optional[str] = None
+    section_id: Optional[str] = None
+    start_time: Optional[str] = None
+    end_time: Optional[str] = None
+    room: Optional[str] = None
+    note: Optional[str] = None
+
+
+@api.get("/schedule")
+async def list_schedule(teacher_id: Optional[str] = None, user: dict = Depends(current_user)):
+    q: dict = {}
+    if user.get("role") == "teacher":
+        q["teacher_id"] = user["id"]
+    elif teacher_id:
+        q["teacher_id"] = teacher_id
+    docs = await db.schedule.find(q).to_list(500)
+    return clean_list(docs)
+
+
+@api.post("/schedule")
+async def create_schedule(body: ScheduleIn, admin: dict = Depends(require_admin)):
+    # Upsert by (teacher_id, day, period)
+    filt = {"teacher_id": body.teacher_id, "day": body.day, "period": body.period}
+    existing = await db.schedule.find_one(filt)
+    payload = body.model_dump()
+    payload["updated_at"] = now_iso()
+    if existing:
+        await db.schedule.update_one({"id": existing["id"]}, {"$set": payload})
+        payload["id"] = existing["id"]
+    else:
+        payload["id"] = new_id()
+        payload["created_at"] = now_iso()
+        await db.schedule.insert_one(payload)
+    return clean(dict(payload))
+
+
+@api.delete("/schedule/{sid}")
+async def delete_schedule(sid: str, admin: dict = Depends(require_admin)):
+    await db.schedule.delete_one({"id": sid})
+    return {"ok": True}
 
 
 # ------------------------------------------------------------------ HEALTH

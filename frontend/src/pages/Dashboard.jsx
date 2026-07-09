@@ -42,7 +42,7 @@ export default function Dashboard() {
   }, [user]);
 
   const cards = [
-    ...(user.role === "admin" ? [stat(Users, "المدرسون", stats.teachers, "/teachers", "text-sky-600")] : []),
+    ...(user.role === "admin" ? [stat(Users, "المدرسين", stats.teachers, "/teachers", "text-sky-600")] : []),
     stat(BookOpen, "المواد", stats.subjects, "/subjects", "text-indigo-600"),
     stat(UsersRound, "الشعب", stats.sections, "/sections", "text-emerald-600"),
     stat(GraduationCap, "الطلبة", stats.students, "/students", "text-amber-600"),

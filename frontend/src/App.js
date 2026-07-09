@@ -19,6 +19,9 @@ import CustomReport from "@/pages/CustomReport";
 import Backup from "@/pages/Backup";
 import Guide from "@/pages/Guide";
 import Profile from "@/pages/Profile";
+import GradeCategories from "@/pages/GradeCategories";
+import Lessons from "@/pages/Lessons";
+import Schedule from "@/pages/Schedule";
 import "@/App.css";
 
 function App() {
@@ -46,8 +49,11 @@ function App() {
               <Route path="/sections" element={<ProtectedRoute requireAdmin><Sections /></ProtectedRoute>} />
               <Route path="/students" element={<Students />} />
               <Route path="/grades" element={<Grades />} />
+              <Route path="/categories" element={<GradeCategories />} />
               <Route path="/formulas" element={<Formulas />} />
               <Route path="/exam-questions" element={<ExamQuestions />} />
+              <Route path="/lessons" element={<Lessons />} />
+              <Route path="/schedule" element={<Schedule />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/custom-report" element={<ProtectedRoute requireAdmin><CustomReport /></ProtectedRoute>} />
               <Route path="/backup" element={<ProtectedRoute requireAdmin><Backup /></ProtectedRoute>} />

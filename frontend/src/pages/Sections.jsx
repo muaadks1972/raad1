@@ -58,7 +58,7 @@ export default function Sections() {
                 <div><Label>اسم الشعبة</Label><Input data-testid="section-name-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="مثال: الأول متوسط - أ" /></div>
                 <div><Label>الصف</Label><Input data-testid="section-grade-input" value={form.grade_level} onChange={(e) => setForm({ ...form, grade_level: e.target.value })} placeholder="مثال: الأول متوسط" /></div>
                 <div>
-                  <Label className="mb-2 block">المدرسون المرتبطون</Label>
+                  <Label className="mb-2 block">المدرسين المرتبطون</Label>
                   <div className="grid grid-cols-2 gap-2 max-h-48 overflow-auto p-3 rounded-md border border-border">
                     {teachers.length === 0 && <div className="text-sm text-muted-foreground col-span-2">لا يوجد مدرسون بعد.</div>}
                     {teachers.map((t) => (
@@ -89,7 +89,7 @@ export default function Sections() {
               <TableRow>
                 <TableHead>الشعبة</TableHead>
                 <TableHead>الصف</TableHead>
-                <TableHead>المدرسون</TableHead>
+                <TableHead>المدرسين</TableHead>
                 <TableHead className="text-left">إجراءات</TableHead>
               </TableRow>
             </TableHeader>
