@@ -1,0 +1,103 @@
+import { useState } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { useAuth } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { GraduationCap, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+export default function Login() {
+  const { user, login } = useAuth();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+
+  if (user && user !== false) return <Navigate to="/" replace />;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    const ok = await login(username.trim(), password);
+    setLoading(false);
+    if (ok) {
+      toast.success("مرحباً بك");
+      navigate("/");
+    } else {
+      toast.error("اسم المستخدم أو كلمة المرور غير صحيحة");
+    }
+  };
+
+  return (
+    <div className="min-h-screen relative flex items-center justify-center bg-background p-4 overflow-hidden" data-testid="login-page">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 opacity-15 bg-cover bg-center"
+        style={{ backgroundImage: "url(https://images.unsplash.com/photo-1584750153892-38414eb8e76a)" }}
+      />
+      <div className="absolute inset-0 bg-academic-grid opacity-[0.15]" />
+
+      <div className="relative w-full max-w-md space-y-4">
+        <div className="text-center space-y-2 mb-6">
+          <div className="mx-auto h-14 w-14 rounded-md bg-primary text-primary-foreground grid place-content-center font-display font-black text-2xl shadow-lg">
+            ك
+          </div>
+          <h1 className="font-display text-3xl font-bold tracking-tight">متوسطة كريمة أل البيت</h1>
+          <p className="text-sm text-muted-foreground">نظام تسجيل الدرجات وسجل المتابعة</p>
+        </div>
+
+        <Card className="shadow-xl">
+          <CardHeader className="space-y-1">
+            <CardTitle className="font-display text-xl flex items-center gap-2">
+              <GraduationCap className="h-5 w-5" /> تسجيل الدخول
+            </CardTitle>
+            <CardDescription>ادخل بيانات حسابك للمتابعة</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={submit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="username">اسم المستخدم</Label>
+                <Input
+                  id="username"
+                  data-testid="login-username-input"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Admin"
+                  autoComplete="username"
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">كلمة المرور</Label>
+                <Input
+                  id="password"
+                  data-testid="login-password-input"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+              </div>
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={loading}
+                data-testid="login-submit-button"
+              >
+                {loading ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : null}
+                دخول
+              </Button>
+            </form>
+            <div className="mt-4 text-center text-xs text-muted-foreground">
+              افتراضي المدير: <span className="font-mono">Admin / Admin123</span>
+            </div>
+          </CardContent>
+        </Card>
+        <div className="text-center text-xs text-muted-foreground">تطوير المهندس معاد كاظم</div>
+      </div>
+    </div>
+  );
+}

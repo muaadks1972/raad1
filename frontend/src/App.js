@@ -1,55 +1,64 @@
 import { useEffect } from "react";
-import "@/App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import { Toaster } from "@/components/ui/sonner";
+import { AuthProvider } from "@/lib/auth";
+import { ThemeProvider } from "@/lib/theme";
+import ProtectedRoute from "@/components/ProtectedRoute";
+import Layout from "@/components/Layout";
+import Login from "@/pages/Login";
+import Dashboard from "@/pages/Dashboard";
+import Teachers from "@/pages/Teachers";
+import Subjects from "@/pages/Subjects";
+import Sections from "@/pages/Sections";
+import Students from "@/pages/Students";
+import Grades from "@/pages/Grades";
+import Formulas from "@/pages/Formulas";
+import ExamQuestions from "@/pages/ExamQuestions";
+import Reports from "@/pages/Reports";
+import CustomReport from "@/pages/CustomReport";
+import Backup from "@/pages/Backup";
+import Guide from "@/pages/Guide";
+import Profile from "@/pages/Profile";
+import "@/App.css";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
+function App() {
   useEffect(() => {
-    helloWorldApi();
+    document.documentElement.setAttribute("dir", "rtl");
+    document.documentElement.setAttribute("lang", "ar");
   }, []);
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
-
-function App() {
-  return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </div>
+    <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route
+              element={
+                <ProtectedRoute>
+                  <Layout />
+                </ProtectedRoute>
+              }
+            >
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/teachers" element={<ProtectedRoute requireAdmin><Teachers /></ProtectedRoute>} />
+              <Route path="/subjects" element={<ProtectedRoute requireAdmin><Subjects /></ProtectedRoute>} />
+              <Route path="/sections" element={<ProtectedRoute requireAdmin><Sections /></ProtectedRoute>} />
+              <Route path="/students" element={<Students />} />
+              <Route path="/grades" element={<Grades />} />
+              <Route path="/formulas" element={<Formulas />} />
+              <Route path="/exam-questions" element={<ExamQuestions />} />
+              <Route path="/reports" element={<Reports />} />
+              <Route path="/custom-report" element={<ProtectedRoute requireAdmin><CustomReport /></ProtectedRoute>} />
+              <Route path="/backup" element={<ProtectedRoute requireAdmin><Backup /></ProtectedRoute>} />
+              <Route path="/guide" element={<Guide />} />
+              <Route path="/profile" element={<Profile />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+        <Toaster richColors position="top-center" />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

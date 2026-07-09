@@ -1,0 +1,74 @@
+{
+  "summary": "Comprehensive first-iteration testing of Grade Report (Arabic RTL) app. Backend: 19/19 pytest tests PASSED covering auth (login/cookie/bearer/change-password), teachers CRUD + role gating, subjects/sections/students CRUD, Excel import, grades CRUD + filters + cascade delete, formula validation (__import__ rejected, safe expressions accepted, upsert), exam questions upload/list/download/delete, custom report filters, backup create/restore preserving admin, SQLite + Access ZIP exports. Frontend: All 12 sidebar navigation links present, RTL direction applied, school name and developer credit visible in login and layout footer, admin login/logout, wrong credentials rejected, theme toggle works, Subjects/Sections/Students UI CRUD verified, Grades page shows students + missing-grades warning banner, Backup page shows 4 cards, Custom Report/Guide/Reports pages navigate. Overall app is in very solid shape.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "CORS middleware",
+        "issue": "CORS is configured with allow_origins='*' AND allow_credentials=True — browsers reject cookies for wildcard origins per CORS spec. Cookie-based auth works only because same-site preview ingress is used and because frontend also carries a Bearer fallback token from localStorage. Should explicitly list the frontend origin (or read a comma-separated list) to make httpOnly cookies portable across environments."
+      },
+      {
+        "endpoint": "startup",
+        "issue": "@app.on_event('startup'/'shutdown') is deprecated in FastAPI/Starlette; use lifespan context manager. Not blocking, but generates deprecation warnings."
+      },
+      {
+        "endpoint": "PATCH /api/subjects/{id} and /api/sections/{id}",
+        "issue": "Endpoints accept the full SubjectIn / SectionIn model (not a partial update model). Callers must send all required fields; a true PATCH should allow partial updates."
+      },
+      {
+        "endpoint": "POST /api/students (create) and PATCH /api/students",
+        "issue": "Any authenticated user (teacher too) can create/patch students. If this is intended it's fine, but role-based restriction is inconsistent (delete is admin-only)."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Layout sidebar placement",
+        "issues": [
+          "Requirement states 'sidebar on right' in RTL. In current DOM the <main> element wraps everything and <aside> is the LAST flex child, which in dir=rtl causes the sidebar to render on the LEFT of the viewport (see grade_report_admin.png). If sidebar-on-right is desired, either place <aside> BEFORE the content div or restructure so the aside sits at the RTL start side."
+        ]
+      },
+      {
+        "screen": "Radix DialogContent (Subjects/Sections/Students/Grades dialogs)",
+        "issues": [
+          "Console warnings: 'Missing Description or aria-describedby={undefined} for DialogContent'. Add <DialogDescription/> or aria-describedby for accessibility."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_grade_report_backend.py",
+    "/app/backend/tests/conftest.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Design) Move <aside> sidebar to render on the RIGHT in RTL layout (currently visually on left).",
+    "(Backend) Tighten CORS: replace '*' with explicit REACT_APP_BACKEND_URL / preview origin so cookies work in browsers that enforce CORS credentials rules.",
+    "(Backend) Migrate @app.on_event startup/shutdown to lifespan handler to silence deprecation warning.",
+    "(Backend) Consider using partial-update Pydantic models for PATCH /subjects and PATCH /sections.",
+    "(Frontend) Add DialogDescription (or aria-describedby) inside each Radix DialogContent to remove a11y warnings."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 797 lines and mixes DB, routes, auth-guard, backup, export logic. Consider splitting into routers/{auth,teachers,subjects,sections,students,grades,formulas,exam_questions,reports,backup,export}.py for maintainability.",
+    "clean() strips password_hash and _id defensively — good. clean_list only drops falsy docs which is correct.",
+    "Grade create endpoint stores teacher_id = user['id'] even for admin — acceptable, but downstream reports/formulas filter by teacher_id and would include admin-created grades under the admin's id.",
+    "backup/restore: only preserves users where role=='admin' by name only; if the restored dump contains duplicate admin usernames it would fail on unique index. Consider explicit check.",
+    "Formula evaluator uses SimpleEval and blocks '__' substring — good. Also blocks by not injecting functions. Consider also disallowing '**' (power) and long expressions to prevent DoS via large exponents.",
+    "extract_token returns HTTPException(401) via raise — cascading through Depends works but keep in mind FastAPI recommends using Security() for auth deps.",
+    "auth cookie set with secure=False — required for http preview but should be True in production."
+  ],
+  "updated_files": [
+    "/app/backend/tests/__init__.py (new empty)",
+    "/app/backend/tests/conftest.py (new)",
+    "/app/backend/tests/test_grade_report_backend.py (new — 19 tests, all pass)"
+  ],
+  "success_rate": {"backend": "100% (19/19 pytest)", "frontend": "~95% (13 UI flows verified, sidebar side is a design note)"},
+  "test_credentials": "Admin/Admin123 (seeded on startup). Any TEST_ prefixed data created is cleaned up in-test.",
+  "seed_data_creation": "Tests self-cleanup via TEST_ prefix and explicit teardown. Backup-restore test creates a subject with id 'test-restored-sub' and wipes all non-admin users — this is by design (feature under test). If the admin is running tests against a populated DB, RUN THESE TESTS IN A CLEAN/DEV DB — restore endpoint deletes non-admin users and replaces subjects/sections/etc.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend suite is stable and self-cleaning EXCEPT test_backup_restore which wipes non-admin users and replaces most collections with an empty/minimal restore dump — do NOT run on production data. All 12 sidebar nav testids follow pattern nav-{key}. Formulas page requires selecting teacher (admin only) + subject before formula-input renders; UI test above skipped deep formula input validation because subject was not selected in the dropdown flow — the underlying API /api/formulas/validate is fully covered by pytest. RTL is applied via document.documentElement dir='rtl' in App.js; theme via ThemeProvider adding 'dark' class on <html>."
+}

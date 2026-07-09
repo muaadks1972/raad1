@@ -1,89 +1,796 @@
-from fastapi import FastAPI, APIRouter
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
+"""Grade Report Backend — FastAPI + MongoDB.
 
+نظام تسجيل الدرجات وسجل المتابعة — متوسطة كريمة أل البيت
+تطوير المهندس معاد كاظم
+"""
+from dotenv import load_dotenv
+from pathlib import Path
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
+import os
+import io
+import uuid
+import json
+import sqlite3
+import zipfile
+import tempfile
+import logging
+import csv
+from datetime import datetime, timezone
+from typing import Optional, List, Dict, Any
+
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, UploadFile, File, Form
+from fastapi.responses import StreamingResponse
+from starlette.middleware.cors import CORSMiddleware
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, Field, ConfigDict
+from simpleeval import SimpleEval, NameNotDefined, InvalidExpression
+import openpyxl
+
+from auth_utils import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    decode_token,
+    extract_token,
+)
+
+# ------------------------------------------------------------------ DB
+mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[os.environ["DB_NAME"]]
 
-# Create the main app without a prefix
-app = FastAPI()
+app = FastAPI(title="Grade Report API")
+api = APIRouter(prefix="/api")
 
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("grade-report")
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# ------------------------------------------------------------------ HELPERS
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
+def new_id() -> str:
+    return str(uuid.uuid4())
+
+
+def clean(doc: Optional[dict]) -> Optional[dict]:
+    """Strip Mongo internals from a document."""
+    if not doc:
+        return None
+    doc.pop("_id", None)
+    doc.pop("password_hash", None)
+    return doc
+
+
+def clean_list(docs: List[dict]) -> List[dict]:
+    return [clean(d) for d in docs if d]
+
+
+# ------------------------------------------------------------------ AUTH DEP
+async def current_user(request: Request) -> dict:
+    token = extract_token(request)
+    payload = decode_token(token)
+    user = await db.users.find_one({"id": payload["sub"]})
+    if not user:
+        raise HTTPException(status_code=401, detail="المستخدم غير موجود")
+    return clean(user)
+
+
+async def require_admin(user: dict = Depends(current_user)) -> dict:
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="مقتصر على المدير")
+    return user
+
+
+# ------------------------------------------------------------------ MODELS
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str
+    new_password: Optional[str] = None
+    new_username: Optional[str] = None
+
+
+class TeacherIn(BaseModel):
+    username: str
+    password: str
+    full_name: str
+    subject_ids: List[str] = []
+
+
+class TeacherUpdate(BaseModel):
+    full_name: Optional[str] = None
+    subject_ids: Optional[List[str]] = None
+    password: Optional[str] = None
+
+
+class SubjectIn(BaseModel):
+    name: str
+    max_score: float = 100
+    color_thresholds: Optional[Dict[str, float]] = None  # {excellent, good, medium, weak}
+
+
+class SectionIn(BaseModel):
+    name: str  # e.g., "الأول متوسط - أ"
+    grade_level: Optional[str] = None
+    teacher_ids: List[str] = []  # subject teachers linked
+
+
+class StudentIn(BaseModel):
+    full_name: str
+    section_id: Optional[str] = None
+    student_number: Optional[str] = None
+
+
+class StudentUpdate(BaseModel):
+    full_name: Optional[str] = None
+    section_id: Optional[str] = None
+    student_number: Optional[str] = None
+
+
+class GradeIn(BaseModel):
+    student_id: str
+    subject_id: str
+    section_id: str
+    grade_type: str  # daily | monthly | exam
+    score: float
+    exam_date: str
+    note: Optional[str] = None
+
+
+class GradeUpdate(BaseModel):
+    grade_type: Optional[str] = None
+    score: Optional[float] = None
+    exam_date: Optional[str] = None
+    note: Optional[str] = None
+
+
+class FormulaIn(BaseModel):
+    teacher_id: str
+    subject_id: str
+    formula: str  # expression using: daily, monthly, exam, max
+    max_score: Optional[float] = None
+    thresholds: Optional[Dict[str, float]] = None  # {excellent, good, medium, weak}
+
+
+class CustomReportIn(BaseModel):
+    section_ids: List[str] = []
+    subject_ids: List[str] = []
+    grade_types: List[str] = []
+    teacher_ids: List[str] = []
+    date_from: Optional[str] = None
+    date_to: Optional[str] = None
+    columns: List[str] = []
+
+
+# ------------------------------------------------------------------ STARTUP
+@app.on_event("startup")
+async def startup():
+    await db.users.create_index("username", unique=True)
+    await db.students.create_index([("section_id", 1)])
+    await db.grades.create_index([("student_id", 1), ("subject_id", 1)])
+
+    admin_username = os.environ.get("ADMIN_USERNAME", "Admin")
+    admin_password = os.environ.get("ADMIN_PASSWORD", "Admin123")
+    existing = await db.users.find_one({"username": admin_username})
+    if existing is None:
+        await db.users.insert_one({
+            "id": new_id(),
+            "username": admin_username,
+            "password_hash": hash_password(admin_password),
+            "full_name": "مدير النظام",
+            "role": "admin",
+            "created_at": now_iso(),
+        })
+        logger.info("Seeded admin user")
+    elif not verify_password(admin_password, existing.get("password_hash", "")):
+        await db.users.update_one(
+            {"username": admin_username},
+            {"$set": {"password_hash": hash_password(admin_password)}},
+        )
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    client.close()
+
+
+# ------------------------------------------------------------------ AUTH
+@api.post("/auth/login")
+async def login(body: LoginIn, response: Response):
+    user = await db.users.find_one({"username": body.username})
+    if not user or not verify_password(body.password, user.get("password_hash", "")):
+        raise HTTPException(status_code=401, detail="اسم المستخدم أو كلمة المرور غير صحيحة")
+    token = create_access_token(user["id"], user["username"], user["role"])
+    response.set_cookie(
+        key="access_token",
+        value=token,
+        httponly=True,
+        secure=False,
+        samesite="lax",
+        max_age=43200,
+        path="/",
+    )
+    return {"token": token, "user": clean(user)}
+
+
+@api.get("/auth/me")
+async def me(user: dict = Depends(current_user)):
+    return user
+
+
+@api.post("/auth/logout")
+async def logout(response: Response):
+    response.delete_cookie("access_token", path="/")
+    return {"ok": True}
+
+
+@api.post("/auth/change-password")
+async def change_password(body: ChangePasswordIn, user: dict = Depends(current_user)):
+    doc = await db.users.find_one({"id": user["id"]})
+    if not verify_password(body.current_password, doc["password_hash"]):
+        raise HTTPException(status_code=400, detail="كلمة المرور الحالية غير صحيحة")
+    updates: dict = {}
+    if body.new_password:
+        if len(body.new_password) < 4:
+            raise HTTPException(status_code=400, detail="كلمة المرور قصيرة جداً")
+        updates["password_hash"] = hash_password(body.new_password)
+    if body.new_username and body.new_username != user["username"]:
+        if await db.users.find_one({"username": body.new_username}):
+            raise HTTPException(status_code=400, detail="اسم المستخدم مستخدم بالفعل")
+        updates["username"] = body.new_username
+    if updates:
+        await db.users.update_one({"id": user["id"]}, {"$set": updates})
+    updated = await db.users.find_one({"id": user["id"]})
+    return clean(updated)
+
+
+# ------------------------------------------------------------------ TEACHERS
+@api.get("/teachers")
+async def list_teachers(user: dict = Depends(current_user)):
+    docs = await db.users.find({"role": "teacher"}).to_list(500)
+    return clean_list(docs)
+
+
+@api.post("/teachers")
+async def create_teacher(body: TeacherIn, admin: dict = Depends(require_admin)):
+    if await db.users.find_one({"username": body.username}):
+        raise HTTPException(status_code=400, detail="اسم المستخدم موجود مسبقاً")
+    doc = {
+        "id": new_id(),
+        "username": body.username,
+        "password_hash": hash_password(body.password),
+        "full_name": body.full_name,
+        "subject_ids": body.subject_ids,
+        "role": "teacher",
+        "created_at": now_iso(),
+    }
+    await db.users.insert_one(doc)
+    return clean(doc)
+
+
+@api.patch("/teachers/{teacher_id}")
+async def update_teacher(teacher_id: str, body: TeacherUpdate, admin: dict = Depends(require_admin)):
+    updates: dict = {}
+    if body.full_name is not None:
+        updates["full_name"] = body.full_name
+    if body.subject_ids is not None:
+        updates["subject_ids"] = body.subject_ids
+    if body.password:
+        updates["password_hash"] = hash_password(body.password)
+    if updates:
+        await db.users.update_one({"id": teacher_id, "role": "teacher"}, {"$set": updates})
+    doc = await db.users.find_one({"id": teacher_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    return clean(doc)
+
+
+@api.delete("/teachers/{teacher_id}")
+async def delete_teacher(teacher_id: str, admin: dict = Depends(require_admin)):
+    await db.users.delete_one({"id": teacher_id, "role": "teacher"})
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ SUBJECTS
+@api.get("/subjects")
+async def list_subjects(user: dict = Depends(current_user)):
+    docs = await db.subjects.find().to_list(500)
+    return clean_list(docs)
+
+
+@api.post("/subjects")
+async def create_subject(body: SubjectIn, admin: dict = Depends(require_admin)):
+    doc = {
+        "id": new_id(),
+        "name": body.name,
+        "max_score": body.max_score,
+        "color_thresholds": body.color_thresholds or {"excellent": 90, "good": 75, "medium": 60, "weak": 50},
+        "created_at": now_iso(),
+    }
+    await db.subjects.insert_one(doc)
+    return clean(doc)
+
+
+@api.patch("/subjects/{subject_id}")
+async def update_subject(subject_id: str, body: SubjectIn, admin: dict = Depends(require_admin)):
+    await db.subjects.update_one({"id": subject_id}, {"$set": body.model_dump()})
+    doc = await db.subjects.find_one({"id": subject_id})
+    return clean(doc)
+
+
+@api.delete("/subjects/{subject_id}")
+async def delete_subject(subject_id: str, admin: dict = Depends(require_admin)):
+    await db.subjects.delete_one({"id": subject_id})
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ SECTIONS
+@api.get("/sections")
+async def list_sections(user: dict = Depends(current_user)):
+    docs = await db.sections.find().to_list(500)
+    return clean_list(docs)
+
+
+@api.post("/sections")
+async def create_section(body: SectionIn, admin: dict = Depends(require_admin)):
+    doc = {
+        "id": new_id(),
+        "name": body.name,
+        "grade_level": body.grade_level,
+        "teacher_ids": body.teacher_ids,
+        "created_at": now_iso(),
+    }
+    await db.sections.insert_one(doc)
+    return clean(doc)
+
+
+@api.patch("/sections/{section_id}")
+async def update_section(section_id: str, body: SectionIn, admin: dict = Depends(require_admin)):
+    await db.sections.update_one({"id": section_id}, {"$set": body.model_dump()})
+    doc = await db.sections.find_one({"id": section_id})
+    return clean(doc)
+
+
+@api.delete("/sections/{section_id}")
+async def delete_section(section_id: str, admin: dict = Depends(require_admin)):
+    await db.sections.delete_one({"id": section_id})
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ STUDENTS
+@api.get("/students")
+async def list_students(section_id: Optional[str] = None, user: dict = Depends(current_user)):
+    q: dict = {}
+    if section_id:
+        q["section_id"] = section_id
+    docs = await db.students.find(q).sort("full_name", 1).to_list(2000)
+    return clean_list(docs)
+
+
+@api.post("/students")
+async def create_student(body: StudentIn, user: dict = Depends(current_user)):
+    doc = {
+        "id": new_id(),
+        "full_name": body.full_name,
+        "section_id": body.section_id,
+        "student_number": body.student_number,
+        "created_at": now_iso(),
+    }
+    await db.students.insert_one(doc)
+    return clean(doc)
+
+
+@api.patch("/students/{student_id}")
+async def update_student(student_id: str, body: StudentUpdate, user: dict = Depends(current_user)):
+    updates = {k: v for k, v in body.model_dump().items() if v is not None}
+    if updates:
+        await db.students.update_one({"id": student_id}, {"$set": updates})
+    doc = await db.students.find_one({"id": student_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    return clean(doc)
+
+
+@api.delete("/students/{student_id}")
+async def delete_student(student_id: str, admin: dict = Depends(require_admin)):
+    await db.students.delete_one({"id": student_id})
+    await db.grades.delete_many({"student_id": student_id})
+    return {"ok": True}
+
+
+@api.post("/students/import-excel")
+async def import_students_excel(
+    file: UploadFile = File(...),
+    section_id: str = Form(...),
+    admin: dict = Depends(require_admin),
+):
+    """Import students from an Excel file. Expects first column to be the student name."""
+    content = await file.read()
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"ملف Excel غير صالح: {exc}")
+    ws = wb.active
+    imported = 0
+    for row in ws.iter_rows(min_row=1, values_only=True):
+        if not row:
+            continue
+        name = row[0]
+        if name is None or not str(name).strip():
+            continue
+        name = str(name).strip()
+        if name in ("الاسم", "اسم الطالب", "Name", "Student Name"):
+            continue
+        number = str(row[1]).strip() if len(row) > 1 and row[1] is not None else None
+        await db.students.insert_one({
+            "id": new_id(),
+            "full_name": name,
+            "student_number": number,
+            "section_id": section_id,
+            "created_at": now_iso(),
+        })
+        imported += 1
+    return {"imported": imported}
+
+
+# ------------------------------------------------------------------ GRADES
+@api.get("/grades")
+async def list_grades(
+    student_id: Optional[str] = None,
+    subject_id: Optional[str] = None,
+    section_id: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    user: dict = Depends(current_user),
+):
+    q: dict = {}
+    if student_id:
+        q["student_id"] = student_id
+    if subject_id:
+        q["subject_id"] = subject_id
+    if section_id:
+        q["section_id"] = section_id
+    if date_from or date_to:
+        rng: dict = {}
+        if date_from:
+            rng["$gte"] = date_from
+        if date_to:
+            rng["$lte"] = date_to
+        q["exam_date"] = rng
+    docs = await db.grades.find(q).sort("exam_date", -1).to_list(5000)
+    return clean_list(docs)
+
+
+@api.post("/grades")
+async def create_grade(body: GradeIn, user: dict = Depends(current_user)):
+    if body.grade_type not in ("daily", "monthly", "exam"):
+        raise HTTPException(status_code=400, detail="نوع درجة غير معروف")
+    doc = {
+        "id": new_id(),
+        "student_id": body.student_id,
+        "subject_id": body.subject_id,
+        "section_id": body.section_id,
+        "grade_type": body.grade_type,
+        "score": body.score,
+        "exam_date": body.exam_date,
+        "note": body.note,
+        "teacher_id": user["id"],
+        "created_at": now_iso(),
+    }
+    await db.grades.insert_one(doc)
+    return clean(doc)
+
+
+@api.patch("/grades/{grade_id}")
+async def update_grade(grade_id: str, body: GradeUpdate, user: dict = Depends(current_user)):
+    updates = {k: v for k, v in body.model_dump().items() if v is not None}
+    if updates:
+        await db.grades.update_one({"id": grade_id}, {"$set": updates})
+    doc = await db.grades.find_one({"id": grade_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    return clean(doc)
+
+
+@api.delete("/grades/{grade_id}")
+async def delete_grade(grade_id: str, user: dict = Depends(current_user)):
+    await db.grades.delete_one({"id": grade_id})
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ FORMULAS
+ALLOWED_FORMULA_VARS = {"daily", "monthly", "exam", "max"}
+
+
+def validate_formula(expr: str) -> Optional[str]:
+    """Validate a formula uses only allowed variables and +-*/(). Returns error string or None."""
+    if not expr or not expr.strip():
+        return "المعادلة فارغة"
+    if "__" in expr:
+        return "المعادلة تحتوي رموز غير مسموحة"
+    ev = SimpleEval(
+        functions={},
+        names={"daily": 10, "monthly": 10, "exam": 10, "max": 100},
+    )
+    try:
+        result = ev.eval(expr)
+        float(result)
+    except NameNotDefined as e:
+        return f"متغير غير معروف: {e}"
+    except InvalidExpression as e:
+        return f"تعبير غير صالح: {e}"
+    except Exception as e:
+        return f"خطأ: {e}"
+    return None
+
+
+def evaluate_formula(expr: str, daily: float, monthly: float, exam: float, max_score: float) -> float:
+    ev = SimpleEval(
+        functions={},
+        names={"daily": daily, "monthly": monthly, "exam": exam, "max": max_score},
+    )
+    try:
+        return float(ev.eval(expr))
+    except Exception:
+        return 0.0
+
+
+@api.get("/formulas")
+async def list_formulas(user: dict = Depends(current_user)):
+    q: dict = {}
+    if user.get("role") == "teacher":
+        q["teacher_id"] = user["id"]
+    docs = await db.formulas.find(q).to_list(500)
+    return clean_list(docs)
+
+
+@api.post("/formulas/validate")
+async def formula_validate(body: dict, user: dict = Depends(current_user)):
+    err = validate_formula(body.get("formula", ""))
+    return {"valid": err is None, "error": err}
+
+
+@api.post("/formulas")
+async def upsert_formula(body: FormulaIn, user: dict = Depends(current_user)):
+    if user.get("role") == "teacher" and body.teacher_id != user["id"]:
+        raise HTTPException(status_code=403, detail="لا يمكن ضبط معادلة لمدرس آخر")
+    err = validate_formula(body.formula)
+    if err:
+        raise HTTPException(status_code=400, detail=err)
+    existing = await db.formulas.find_one({"teacher_id": body.teacher_id, "subject_id": body.subject_id})
+    doc = {
+        "teacher_id": body.teacher_id,
+        "subject_id": body.subject_id,
+        "formula": body.formula,
+        "max_score": body.max_score,
+        "thresholds": body.thresholds or {"excellent": 90, "good": 75, "medium": 60, "weak": 50},
+        "updated_at": now_iso(),
+    }
+    if existing:
+        await db.formulas.update_one({"id": existing["id"]}, {"$set": doc})
+        doc["id"] = existing["id"]
+    else:
+        doc["id"] = new_id()
+        doc["created_at"] = now_iso()
+        await db.formulas.insert_one(doc)
+    return clean(dict(doc))
+
+
+# ------------------------------------------------------------------ EXAM QUESTIONS
+@api.get("/exam-questions")
+async def list_exam_questions(user: dict = Depends(current_user)):
+    q: dict = {}
+    if user.get("role") == "teacher":
+        q["teacher_id"] = user["id"]
+    docs = await db.exam_questions.find(q).sort("created_at", -1).to_list(500)
+    # strip file_data before returning
+    for d in docs:
+        d.pop("file_data", None)
+    return clean_list(docs)
+
+
+@api.post("/exam-questions")
+async def upload_exam_question(
+    file: UploadFile = File(...),
+    subject_id: str = Form(...),
+    title: str = Form(...),
+    user: dict = Depends(current_user),
+):
+    content = await file.read()
+    import base64
+    doc = {
+        "id": new_id(),
+        "teacher_id": user["id"],
+        "subject_id": subject_id,
+        "title": title,
+        "filename": file.filename,
+        "content_type": file.content_type or "application/octet-stream",
+        "file_data": base64.b64encode(content).decode("ascii"),
+        "size": len(content),
+        "created_at": now_iso(),
+    }
+    await db.exam_questions.insert_one(doc)
+    return clean({k: v for k, v in doc.items() if k != "file_data"})
+
+
+@api.get("/exam-questions/{qid}/download")
+async def download_exam_question(qid: str, user: dict = Depends(current_user)):
+    doc = await db.exam_questions.find_one({"id": qid})
+    if not doc:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    import base64
+    data = base64.b64decode(doc["file_data"])
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type=doc.get("content_type", "application/octet-stream"),
+        headers={"Content-Disposition": f'attachment; filename="{doc["filename"]}"'},
+    )
+
+
+@api.delete("/exam-questions/{qid}")
+async def delete_exam_question(qid: str, user: dict = Depends(current_user)):
+    await db.exam_questions.delete_one({"id": qid})
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ REPORTS / CUSTOM
+@api.post("/reports/custom")
+async def custom_report(body: CustomReportIn, user: dict = Depends(current_user)):
+    q: dict = {}
+    if body.section_ids:
+        q["section_id"] = {"$in": body.section_ids}
+    if body.subject_ids:
+        q["subject_id"] = {"$in": body.subject_ids}
+    if body.grade_types:
+        q["grade_type"] = {"$in": body.grade_types}
+    if body.teacher_ids:
+        q["teacher_id"] = {"$in": body.teacher_ids}
+    if body.date_from or body.date_to:
+        rng: dict = {}
+        if body.date_from:
+            rng["$gte"] = body.date_from
+        if body.date_to:
+            rng["$lte"] = body.date_to
+        q["exam_date"] = rng
+
+    grades = clean_list(await db.grades.find(q).sort("exam_date", -1).to_list(10000))
+    return {"grades": grades, "count": len(grades)}
+
+
+# ------------------------------------------------------------------ BACKUP
+@api.get("/backup/create")
+async def backup_create(admin: dict = Depends(require_admin)):
+    collections = ["users", "subjects", "sections", "students", "grades", "formulas", "exam_questions"]
+    dump: Dict[str, Any] = {"version": 1, "created_at": now_iso(), "data": {}}
+    for c in collections:
+        docs = await db[c].find().to_list(50000)
+        for d in docs:
+            d.pop("_id", None)
+        dump["data"][c] = docs
+    payload = json.dumps(dump, ensure_ascii=False, indent=2).encode("utf-8")
+    return StreamingResponse(
+        io.BytesIO(payload),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="grade-report-backup-{datetime.now().strftime("%Y%m%d-%H%M%S")}.json"'},
+    )
+
+
+@api.post("/backup/restore")
+async def backup_restore(file: UploadFile = File(...), admin: dict = Depends(require_admin)):
+    content = await file.read()
+    try:
+        dump = json.loads(content.decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"ملف النسخة الاحتياطية غير صالح: {exc}")
+    data = dump.get("data", {})
+    counts: Dict[str, int] = {}
+    for c, docs in data.items():
+        if c not in {"users", "subjects", "sections", "students", "grades", "formulas", "exam_questions"}:
+            continue
+        # preserve admin
+        if c == "users":
+            await db.users.delete_many({"role": {"$ne": "admin"}})
+            docs = [d for d in docs if d.get("role") != "admin"]
+        else:
+            await db[c].delete_many({})
+        if docs:
+            await db[c].insert_many(docs)
+        counts[c] = len(docs)
+    return {"restored": counts}
+
+
+# ------------------------------------------------------------------ EXPORT DB
+@api.get("/export/sqlite")
+async def export_sqlite(admin: dict = Depends(require_admin)):
+    tmp = tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False)
+    tmp.close()
+    conn = sqlite3.connect(tmp.name)
+    cur = conn.cursor()
+    schemas = {
+        "users": "id TEXT, username TEXT, full_name TEXT, role TEXT, created_at TEXT",
+        "subjects": "id TEXT, name TEXT, max_score REAL, color_thresholds TEXT, created_at TEXT",
+        "sections": "id TEXT, name TEXT, grade_level TEXT, teacher_ids TEXT, created_at TEXT",
+        "students": "id TEXT, full_name TEXT, section_id TEXT, student_number TEXT, created_at TEXT",
+        "grades": "id TEXT, student_id TEXT, subject_id TEXT, section_id TEXT, grade_type TEXT, score REAL, exam_date TEXT, note TEXT, teacher_id TEXT, created_at TEXT",
+        "formulas": "id TEXT, teacher_id TEXT, subject_id TEXT, formula TEXT, max_score REAL, thresholds TEXT, created_at TEXT",
+    }
+    for tbl, cols in schemas.items():
+        cur.execute(f"CREATE TABLE {tbl} ({cols})")
+        col_names = [c.split()[0] for c in cols.split(",")]
+        docs = await db[tbl].find().to_list(50000)
+        for d in docs:
+            row = []
+            for col in col_names:
+                v = d.get(col)
+                if isinstance(v, (list, dict)):
+                    v = json.dumps(v, ensure_ascii=False)
+                row.append(v)
+            placeholders = ",".join(["?"] * len(col_names))
+            cur.execute(f"INSERT INTO {tbl} ({','.join(col_names)}) VALUES ({placeholders})", row)
+    conn.commit()
+    conn.close()
+    with open(tmp.name, "rb") as f:
+        data = f.read()
+    os.unlink(tmp.name)
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type="application/x-sqlite3",
+        headers={"Content-Disposition": f'attachment; filename="grade-report-{datetime.now().strftime("%Y%m%d")}.sqlite"'},
+    )
+
+
+@api.get("/export/access")
+async def export_access(admin: dict = Depends(require_admin)):
+    """Return a ZIP of CSV files (Access-compatible import format)."""
+    buf = io.BytesIO()
+    tables = ["users", "subjects", "sections", "students", "grades", "formulas"]
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for tbl in tables:
+            docs = await db[tbl].find().to_list(50000)
+            for d in docs:
+                d.pop("_id", None)
+                d.pop("password_hash", None)
+            if not docs:
+                zf.writestr(f"{tbl}.csv", "")
+                continue
+            keys = sorted({k for d in docs for k in d.keys()})
+            csv_buf = io.StringIO()
+            writer = csv.DictWriter(csv_buf, fieldnames=keys)
+            writer.writeheader()
+            for d in docs:
+                row = {k: (json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else v) for k, v in d.items()}
+                writer.writerow(row)
+            zf.writestr(f"{tbl}.csv", csv_buf.getvalue())
+        zf.writestr("README.txt", "استيراد إلى Microsoft Access:\nFile > External Data > New Data Source > From File > Text File\nاختر كل ملف CSV.\n")
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="grade-report-access-{datetime.now().strftime("%Y%m%d")}.zip"'},
+    )
+
+
+# ------------------------------------------------------------------ HEALTH
+@api.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"app": "Grade Report", "school": "متوسطة كريمة أل البيت", "developer": "المهندس معاد كاظم"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
-
-# Include the router in the main app
-app.include_router(api_router)
-
+# ------------------------------------------------------------------ MOUNT
+app.include_router(api)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
