@@ -22,6 +22,7 @@ import Profile from "@/pages/Profile";
 import GradeCategories from "@/pages/GradeCategories";
 import Lessons from "@/pages/Lessons";
 import Schedule from "@/pages/Schedule";
+import InstallPrompt from "@/components/InstallPrompt";
 import "@/App.css";
 
 function App() {
@@ -63,6 +64,7 @@ function App() {
           </Routes>
         </BrowserRouter>
         <Toaster richColors position="top-center" />
+        <InstallPrompt />
       </AuthProvider>
     </ThemeProvider>
   );
