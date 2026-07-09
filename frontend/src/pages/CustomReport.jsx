@@ -64,25 +64,44 @@ export default function CustomReport() {
     } catch (e) { toast.error(apiError(e)); }
   };
 
+  const gradeSeq = useMemo(() => {
+    const byGroup = {};
+    rows.forEach((g) => {
+      const key = `${g.student_id}::${g.subject_id}::${g.grade_type}`;
+      (byGroup[key] = byGroup[key] || []).push(g);
+    });
+    const seq = {}; const count = {};
+    Object.entries(byGroup).forEach(([k, arr]) => {
+      arr.sort((a, b) => (a.exam_date + (a.created_at || "")).localeCompare(b.exam_date + (b.created_at || "")));
+      count[k] = arr.length;
+      arr.forEach((g, i) => { seq[g.id] = i + 1; });
+    });
+    return { seq, count };
+  }, [rows]);
+
   const enriched = useMemo(() => rows.map((g) => {
     const st = students.find((x) => x.id === g.student_id);
     const sb = subjects.find((x) => x.id === g.subject_id);
     const sc = sections.find((x) => x.id === g.section_id);
     const tc = teachers.find((x) => x.id === g.teacher_id);
+    const key = `${g.student_id}::${g.subject_id}::${g.grade_type}`;
+    const typeLabel = (gradeSeq.count[key] || 1) > 1
+      ? `${GRADE_TYPE_LABEL[g.grade_type] || g.grade_type} ${gradeSeq.seq[g.id]}`
+      : (GRADE_TYPE_LABEL[g.grade_type] || g.grade_type);
     return {
       student_name: st?.full_name || "—",
       student_number: st?.student_number || "",
       section: sc?.name || "",
       subject: sb?.name || "",
       teacher: tc?.full_name || "",
-      grade_type: GRADE_TYPE_LABEL[g.grade_type] || g.grade_type,
+      grade_type: typeLabel,
       score: g.score,
       exam_date: g.exam_date,
       note: g.note || "",
       created_at: g.created_at?.slice(0, 10),
       _sb: sb,
     };
-  }), [rows, students, subjects, sections, teachers]);
+  }), [rows, students, subjects, sections, teachers, gradeSeq]);
 
   const activeCols = COLUMN_DEFS.filter((c) => sel.columns.includes(c.id));
   const headers = activeCols.map((c) => c.label);

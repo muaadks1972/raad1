@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Plus, AlertTriangle, X, Pencil, Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
@@ -83,6 +84,36 @@ export default function Grades() {
       max: Math.max(...finals),
     };
   }, [perStudent, formula, thresholds, maxScore]);
+
+  const gradeSeqMap = useMemo(() => {
+    // For each (student_id, grade_type), assign sequential number by ascending exam_date+created_at
+    const byGroup = {};
+    grades.forEach((g) => {
+      const key = `${g.student_id}::${g.grade_type}`;
+      (byGroup[key] = byGroup[key] || []).push(g);
+    });
+    const seq = {};
+    Object.values(byGroup).forEach((arr) => {
+      arr.sort((a, b) => (a.exam_date + (a.created_at || "")).localeCompare(b.exam_date + (b.created_at || "")));
+      arr.forEach((g, i) => { seq[g.id] = i + 1; });
+    });
+    return seq;
+  }, [grades]);
+
+  const gradeSeqCount = useMemo(() => {
+    const c = {};
+    grades.forEach((g) => {
+      const key = `${g.student_id}::${g.grade_type}`;
+      c[key] = (c[key] || 0) + 1;
+    });
+    return c;
+  }, [grades]);
+
+  const gradeLabel = (g) => {
+    const total = gradeSeqCount[`${g.student_id}::${g.grade_type}`] || 1;
+    if (total <= 1) return GRADE_TYPE_LABEL[g.grade_type];
+    return `${GRADE_TYPE_LABEL[g.grade_type]} ${gradeSeqMap[g.id]}`;
+  };
 
   const openAdd = (studentId) => {
     setAddForm({ grade_type: "daily", score: "", exam_date: new Date().toISOString().slice(0, 10), note: "", student_id: studentId });
@@ -264,7 +295,7 @@ export default function Grades() {
                     return (
                       <TableRow key={g.id} data-testid={`saved-grade-row-${g.id}`}>
                         <TableCell className="font-medium">{st?.full_name || "—"}</TableCell>
-                        <TableCell>{GRADE_TYPE_LABEL[g.grade_type]}</TableCell>
+                        <TableCell><Badge variant="secondary" className="font-normal">{gradeLabel(g)}</Badge></TableCell>
                         <TableCell><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(g.score, thresholds, maxScore)}`}>{g.score}</span></TableCell>
                         <TableCell className="tabular-nums">{g.exam_date}</TableCell>
                         <TableCell className="text-sm text-muted-foreground max-w-xs truncate">{g.note}</TableCell>

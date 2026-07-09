@@ -25,23 +25,23 @@ body {
         --card-foreground: 216 12% 14%;
         --popover: 0 0% 100%;
         --popover-foreground: 216 12% 14%;
-        --primary: 213 71% 15%;       /* #0B2545 */
+        --primary: 142 30% 30%;       /* Deep forest green #35704E-ish */
         --primary-foreground: 0 0% 100%;
         --secondary: 60 10% 94%;
         --secondary-foreground: 216 12% 14%;
         --muted: 60 8% 92%;
         --muted-foreground: 0 0% 45%;
-        --accent: 12 62% 49%;         /* #C84B31 */
+        --accent: 142 45% 42%;        /* Brighter green accent */
         --accent-foreground: 0 0% 100%;
         --destructive: 0 75% 45%;
         --destructive-foreground: 0 0% 100%;
         --border: 60 8% 88%;
         --input: 60 8% 88%;
-        --ring: 213 71% 15%;
-        --chart-1: 213 71% 15%;
+        --ring: 142 30% 30%;
+        --chart-1: 142 30% 30%;
         --chart-2: 12 62% 49%;
         --chart-3: 39 90% 55%;
-        --chart-4: 160 55% 40%;
+        --chart-4: 200 55% 40%;
         --chart-5: 258 40% 45%;
         --radius: 0.5rem;
     }
@@ -52,19 +52,19 @@ body {
         --card-foreground: 210 40% 96%;
         --popover: 220 12% 12%;
         --popover-foreground: 210 40% 96%;
-        --primary: 12 62% 49%;
+        --primary: 142 40% 45%;
         --primary-foreground: 0 0% 100%;
         --secondary: 220 10% 16%;
         --secondary-foreground: 210 40% 96%;
         --muted: 220 10% 16%;
         --muted-foreground: 215 20% 65%;
-        --accent: 39 90% 55%;
+        --accent: 142 50% 50%;
         --accent-foreground: 220 14% 8%;
         --destructive: 0 65% 45%;
         --destructive-foreground: 210 40% 96%;
         --border: 220 8% 20%;
         --input: 220 8% 20%;
-        --ring: 12 62% 49%;
+        --ring: 142 40% 45%;
     }
 }
 

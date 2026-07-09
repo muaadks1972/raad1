@@ -13,6 +13,23 @@ import { exportPDF, exportDOCX, printReport } from "@/lib/exportHelpers";
 
 const GRADE_TYPE_LABEL = { daily: "يومي", monthly: "شهري", exam: "امتحان" };
 
+function useGradeSeq(grades) {
+  return useMemo(() => {
+    const byGroup = {};
+    grades.forEach((g) => {
+      const key = `${g.student_id}::${g.subject_id}::${g.grade_type}`;
+      (byGroup[key] = byGroup[key] || []).push(g);
+    });
+    const seq = {}; const count = {};
+    Object.entries(byGroup).forEach(([k, arr]) => {
+      arr.sort((a, b) => (a.exam_date + (a.created_at || "")).localeCompare(b.exam_date + (b.created_at || "")));
+      count[k] = arr.length;
+      arr.forEach((g, i) => { seq[g.id] = i + 1; });
+    });
+    return { seq, count };
+  }, [grades]);
+}
+
 export default function Reports() {
   const [sections, setSections] = useState([]);
   const [subjects, setSubjects] = useState([]);
@@ -62,6 +79,13 @@ export default function Reports() {
 
   const section = sections.find((s) => s.id === selSection);
   const title = `تقرير ${section?.name || ""}${selSubject && selSubject !== "all" ? ` - ${subject?.name || ""}` : ""}`;
+
+  const { seq: gradeSeq, count: gradeCount } = useGradeSeq(grades);
+  const gradeLabel = (g) => {
+    const key = `${g.student_id}::${g.subject_id}::${g.grade_type}`;
+    if ((gradeCount[key] || 1) <= 1) return GRADE_TYPE_LABEL[g.grade_type];
+    return `${GRADE_TYPE_LABEL[g.grade_type]} ${gradeSeq[g.id]}`;
+  };
 
   const headers = ["الطالب", "الرقم", "متوسط يومي", "متوسط شهري", "متوسط امتحان", "النهائي"];
   const exportRows = rows.map((r) => [r.student.full_name, r.student.student_number || "", r.daily.toFixed(1), r.monthly.toFixed(1), r.exam.toFixed(1), r.final.toFixed(2)]);
@@ -153,7 +177,7 @@ export default function Reports() {
                       <TableRow key={g.id}>
                         <TableCell className="font-medium">{st?.full_name || "—"}</TableCell>
                         <TableCell>{sb?.name}</TableCell>
-                        <TableCell>{GRADE_TYPE_LABEL[g.grade_type]}</TableCell>
+                        <TableCell>{gradeLabel(g)}</TableCell>
                         <TableCell><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(g.score, sb?.color_thresholds, sb?.max_score)}`}>{g.score}</span></TableCell>
                         <TableCell className="tabular-nums">{g.exam_date}</TableCell>
                       </TableRow>

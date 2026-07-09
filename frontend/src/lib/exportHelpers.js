@@ -6,7 +6,7 @@ import { gradeHexColor } from "@/lib/formula";
 
 const SCHOOL = "متوسطة كريمة أل البيت";
 const DEV = "تطوير المهندس معاد كاظم";
-const MINISTRY_HEADER = "#0B2545";
+const MINISTRY_HEADER = "#35704E";
 
 /** hex helpers */
 function hexToRgb(hex) {
@@ -75,7 +75,7 @@ export async function exportDOCX(title, headers, rows, opts = {}) {
   const headerRow = new TableRow({
     tableHeader: true,
     children: headers.map((h) => new TableCell({
-      shading: { type: ShadingType.CLEAR, color: "auto", fill: "0B2545" },
+      shading: { type: ShadingType.CLEAR, color: "auto", fill: "35704E" },
       children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(h), bold: true, color: "FFFFFF" })] })],
     })),
   });
@@ -152,7 +152,7 @@ export function printReport(title, headers, rows, opts = {}) {
       h1{text-align:center;margin:0}
       h2{text-align:center;color:#444;margin:8px 0 24px}
       table{width:100%;border-collapse:collapse;font-size:12px}
-      th{background:#0B2545;color:#fff;padding:8px;border:1px solid #888}
+      th{background:#35704E;color:#fff;padding:8px;border:1px solid #888}
       td{padding:6px;border:1px solid #ccc;text-align:center}
       footer{margin-top:16px;text-align:center;color:#888;font-size:11px}
     </style></head><body>
