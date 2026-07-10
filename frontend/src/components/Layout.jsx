@@ -6,6 +6,7 @@ import { useSettings } from "@/lib/settings";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import BottomNav from "@/components/BottomNav";
+import TopClock from "@/components/TopClock";
 import {
   LayoutDashboard, Users, BookOpen, GraduationCap, UsersRound,
   ClipboardList, FunctionSquare, FileText, FileBarChart, HardDriveDownload,
@@ -148,31 +149,44 @@ export default function Layout() {
 
       {/* MAIN CONTENT */}
       <main className="flex-1 min-w-0 flex flex-col">
-        {/* Mobile top bar */}
-        <header className="lg:hidden h-14 bg-primary text-primary-foreground flex items-center justify-between px-3 sticky top-0 z-30">
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-foreground/10" data-testid="mobile-menu-button">
-                <Menu className="h-5 w-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="p-0 w-[300px]" data-testid="mobile-sidebar">
-              <SidebarContent {...sharedProps} onNav={() => setMobileOpen(false)} />
-            </SheetContent>
-          </Sheet>
-          <div className="flex items-center gap-2 font-display font-bold text-sm min-w-0">
-            <SchoolIcon className="h-5 w-5 shrink-0" />
-            <span className="truncate">{settings?.school_name || "متوسطة كريمة آل البيت"}</span>
+        {/* Desktop top bar with live clock */}
+        <div className="hidden lg:flex items-center justify-between h-11 px-6 border-b border-border bg-card/60 backdrop-blur-sm sticky top-0 z-30" data-testid="desktop-top-bar">
+          <TopClock className="text-sm text-foreground" />
+          <div className="text-xs text-muted-foreground">
+            {settings?.school_name || "متوسطة كريمة آل البيت"}
           </div>
-          <div className="flex items-center gap-1">
-            {user?.role === "admin" && (
-              <Button variant="ghost" size="icon" onClick={() => navigate("/settings")} className="text-primary-foreground hover:bg-primary-foreground/10" data-testid="mobile-school-settings-btn" aria-label="إعدادات المدرسة">
-                <Cog className="h-4 w-4" />
+        </div>
+
+        {/* Mobile top bar */}
+        <header className="lg:hidden bg-primary text-primary-foreground sticky top-0 z-30">
+          <div className="h-14 flex items-center justify-between px-3">
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-foreground/10" data-testid="mobile-menu-button">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="p-0 w-[300px]" data-testid="mobile-sidebar">
+                <SidebarContent {...sharedProps} onNav={() => setMobileOpen(false)} />
+              </SheetContent>
+            </Sheet>
+            <div className="flex items-center gap-2 font-display font-bold text-sm min-w-0">
+              <SchoolIcon className="h-5 w-5 shrink-0" />
+              <span className="truncate">{settings?.school_name || "متوسطة كريمة آل البيت"}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              {user?.role === "admin" && (
+                <Button variant="ghost" size="icon" onClick={() => navigate("/settings")} className="text-primary-foreground hover:bg-primary-foreground/10" data-testid="mobile-school-settings-btn" aria-label="إعدادات المدرسة">
+                  <Cog className="h-4 w-4" />
+                </Button>
+              )}
+              <Button variant="ghost" size="icon" onClick={toggle} className="text-primary-foreground hover:bg-primary-foreground/10">
+                {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </Button>
-            )}
-            <Button variant="ghost" size="icon" onClick={toggle} className="text-primary-foreground hover:bg-primary-foreground/10">
-              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </Button>
+            </div>
+          </div>
+          <div className="px-3 pb-1.5 flex items-center justify-center bg-primary/95">
+            <TopClock compact className="text-[11px] text-primary-foreground/95" />
           </div>
         </header>
 
