@@ -1,0 +1,38 @@
+{
+  "summary": "Pre-deployment frontend regression sanity check after removing Unsplash CDN dependency + fixing .gitignore. All 5 requested regression checks PASSED. Login page renders self-contained radial-gradient backdrop, zero requests to images.unsplash.com (0/117 network calls), Admin/Admin123 auth flow works end-to-end, TopClock + sidebar-school-settings-btn + mobile-school-settings-btn + cr-col-category default-checked all verified. Ready for redeploy.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "tests_executed": [
+    { "test": "Login page renders with radial-gradient backdrop (no Unsplash)", "result": "PASS", "evidence": "inline style contains 'radial-gradient(circle at 20% 20%...)'; 0 requests to images.unsplash.com across 117 captured requests" },
+    { "test": "No broken images on Login page", "result": "PASS", "evidence": "broken_imgs=[] (all <img> loaded)" },
+    { "test": "Login Admin/Admin123 → navigate to '/'", "result": "PASS", "evidence": "URL changed from /login to /, welcome toast 'مرحباً بك' displayed" },
+    { "test": "desktop-top-bar + top-clock render on desktop after login", "result": "PASS", "evidence": "top-clock text = '٠٩:٢٤:٢٦ م·الجمعة، ١٠ يوليو ٢٠٢٦'" },
+    { "test": "sidebar-school-settings-btn present & visible (desktop admin)", "result": "PASS", "evidence": "visible=True" },
+    { "test": "mobile-school-settings-btn present & visible (mobile admin, after opening sheet)", "result": "PASS", "evidence": "visible=True" },
+    { "test": "Mobile compact top-clock strip renders", "result": "PASS", "evidence": "2 top-clock elements on mobile viewport — desktop one hidden (display:none via lg: classes), compact one visible with text '٠٩:٢٥ م'" },
+    { "test": "cr-col-category checkbox checked-by-default on /custom-report", "result": "PASS", "evidence": "is_checked() returned True" },
+    { "test": "No unsplash.com requests during entire session (login + navigation)", "result": "PASS", "evidence": "0 unsplash requests / 117 total requests captured" }
+  ],
+  "console_notes": [
+    "Some 401 responses observed on Login page load — expected (unauth /api/auth/me and /api/settings probes before login). Not a regression.",
+    "Non-blocking a11y warnings from Radix Sheet: 'DialogContent requires a DialogTitle...' — pre-existing, unrelated to this iteration's changes."
+  ],
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Mobile top-bar <header> in Layout.jsx line 161 has no data-testid (unlike desktop-top-bar line 153). Not blocking, but adding data-testid='mobile-top-bar' would improve testability.",
+    "Radix DialogContent warnings (missing DialogTitle/Description) on mobile Sheet — a11y improvement opportunity, non-blocking."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "N/A (frontend-only run)", "frontend": "100% (9/9)" },
+  "test_credentials": "Admin / Admin123 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "iteration-8 verified Unsplash removal + gitignore deployment fix has no regressions. Login gradient works, all iteration-5/6/7 P0 selectors (sidebar-school-settings-btn, mobile-school-settings-btn, top-clock, desktop-top-bar, cr-col-category) still intact. Safe to proceed with deployment retry.",
+  "rca of the issue": "N/A — regression check, no bugs found."
+}

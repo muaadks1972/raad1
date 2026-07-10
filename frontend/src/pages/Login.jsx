@@ -32,10 +32,12 @@ export default function Login() {
 
   return (
     <div className="min-h-screen relative flex items-center justify-center bg-background p-4 overflow-hidden" data-testid="login-page">
-      {/* Backdrop */}
+      {/* Backdrop — self-contained gradient (no external dependency) */}
       <div
-        className="absolute inset-0 opacity-15 bg-cover bg-center"
-        style={{ backgroundImage: "url(https://images.unsplash.com/photo-1584750153892-38414eb8e76a)" }}
+        className="absolute inset-0 opacity-30"
+        style={{
+          background: "radial-gradient(circle at 20% 20%, hsl(var(--primary) / 0.35), transparent 55%), radial-gradient(circle at 85% 80%, hsl(var(--primary) / 0.25), transparent 60%)",
+        }}
       />
       <div className="absolute inset-0 bg-academic-grid opacity-[0.15]" />
 
