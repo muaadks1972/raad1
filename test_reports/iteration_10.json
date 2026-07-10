@@ -1,0 +1,29 @@
+{
+  "summary": "Deployment blocker regression sanity check (iteration 10). Verified .gitignore fix persisted (no .env/.env.*/*.env lines), backend & frontend .env intact, and spot-checked login+landing+dashboard flows. All 6 assertions PASS. Deployment is unblocked.",
+  "assertions_verified": [
+    {"assertion": ".gitignore does NOT contain '.env', '.env.*', or '*.env'", "result": "PASS", "detail": "grep -E '^\\.env$|^\\.env\\.\\*$|^\\*\\.env$' /app/.gitignore returned 0 matches. Only 'next-env.d.ts', 'venv/', '.venv/' present."},
+    {"assertion": "/app/backend/.env has MONGO_URL, DB_NAME, CORS_ORIGINS, JWT_SECRET", "result": "PASS", "detail": "All 4 keys present."},
+    {"assertion": "/app/frontend/.env has REACT_APP_BACKEND_URL", "result": "PASS", "detail": "REACT_APP_BACKEND_URL=https://grade-report-2.preview.emergentagent.com"},
+    {"assertion": "Landing page renders at public URL with data-testid='landing-page'", "result": "PASS", "detail": "Element visible, page rendered fully."},
+    {"assertion": "Login Admin/Admin123 lands on /dashboard with top-clock and sidebar-school-settings-btn visible", "result": "PASS", "detail": "URL redirected to /dashboard; both testids visible; dashboard stats populated (10 sections, 1 subject, welcome toast shown)."},
+    {"assertion": "POST /api/auth/login returns 200 with token for correct creds, 401 for wrong", "result": "PASS", "detail": "200 with keys ['token','user']; 401 with Arabic 'invalid credentials' detail."}
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "notes": "8x 401 console errors observed during login flow — these come from /api/auth/me being called on the login page BEFORE credentials are submitted (expected pre-auth check). After successful login, dashboard renders cleanly with data. Not a bug."
+  },
+  "test_report_links": ["/app/test_reports/iteration_10.json"],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Admin / Admin123 (from /app/memory/test_credentials.md) — works.",
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Deployment blocker (.env in .gitignore) confirmed fixed. Iteration 9 has the full recent QA. This iteration was a targeted sanity check only.",
+  "rca of the issue": "Root cause was .gitignore containing '.env', '.env.*', '*.env' which caused Emergent Cloud Build to skip .env files, breaking prod deployment. Fix: removed those 3 lines from /app/.gitignore. Now grep confirms 0 matches. Deploy should now succeed."
+}
