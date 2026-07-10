@@ -62,11 +62,15 @@ export default function Reports() {
   }, [selSection, selSubject]);
 
   useEffect(() => {
-    if (!selSubject || selSubject === "all") { setCategories([]); return; }
-    api.get("/grade-categories", { params: { subject_id: selSubject } })
-      .then((r) => setCategories(r.data))
-      .catch(() => setCategories([]));
-  }, [selSubject]);
+    // Load categories for the currently visible grades' subjects so gradeLabel can resolve names.
+    if (!selSection) { setCategories([]); return; }
+    const subjectIds = selSubject && selSubject !== "all"
+      ? [selSubject]
+      : Array.from(new Set(grades.map((g) => g.subject_id).filter(Boolean)));
+    if (subjectIds.length === 0) { setCategories([]); return; }
+    Promise.all(subjectIds.map((sid) => api.get("/grade-categories", { params: { subject_id: sid } }).then((r) => r.data).catch(() => [])))
+      .then((lists) => setCategories(lists.flat()));
+  }, [selSubject, selSection, grades]);
 
   const subject = subjects.find((s) => s.id === selSubject);
   const formula = formulas.find((f) => f.subject_id === selSubject);
