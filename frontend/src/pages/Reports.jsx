@@ -87,8 +87,11 @@ export default function Reports() {
     return `${GRADE_TYPE_LABEL[g.grade_type]} ${gradeSeq[g.id]}`;
   };
 
-  const headers = ["الطالب", "الرقم", "متوسط يومي", "متوسط شهري", "متوسط امتحان", "النهائي"];
-  const exportRows = rows.map((r) => [r.student.full_name, r.student.student_number || "", r.daily.toFixed(1), r.monthly.toFixed(1), r.exam.toFixed(1), r.final.toFixed(2)]);
+  const headers = ["الطالب", "الرقم", "الشعبة", "المرحلة", "متوسط يومي", "متوسط شهري", "متوسط امتحان", "النهائي"];
+  const exportRows = rows.map((r) => {
+    const sec = sections.find((x) => x.id === r.student.section_id);
+    return [r.student.full_name, r.student.student_number || "", sec?.name || "", r.student.grade_level || sec?.grade_level || "", r.daily.toFixed(1), r.monthly.toFixed(1), r.exam.toFixed(1), r.final.toFixed(2)];
+  });
 
   return (
     <div data-testid="reports-page">
@@ -116,9 +119,9 @@ export default function Reports() {
           </Select>
         </div>
         <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-1">
-          <Button variant="outline" onClick={() => exportPDF(title, headers, exportRows, { gradeColIndexes: [2, 3, 4, 5], thresholds, maxScore })} disabled={!selSection} data-testid="export-pdf-button" className="flex-1 sm:flex-none"><FileText className="h-4 w-4 me-2" />PDF</Button>
-          <Button variant="outline" onClick={() => exportDOCX(title, headers, exportRows, { gradeColIndexes: [2, 3, 4, 5], thresholds, maxScore })} disabled={!selSection} data-testid="export-docx-button" className="flex-1 sm:flex-none"><FileType className="h-4 w-4 me-2" />DOCX</Button>
-          <Button variant="outline" onClick={() => printReport(title, headers, exportRows, { gradeColIndexes: [2, 3, 4, 5], thresholds, maxScore })} disabled={!selSection} data-testid="print-button" className="flex-1 sm:flex-none"><Printer className="h-4 w-4 me-2" />طباعة</Button>
+          <Button variant="outline" onClick={() => exportPDF(title, headers, exportRows, { gradeColIndexes: [4, 5, 6, 7], thresholds, maxScore })} disabled={!selSection} data-testid="export-pdf-button" className="flex-1 sm:flex-none"><FileText className="h-4 w-4 me-2" />PDF</Button>
+          <Button variant="outline" onClick={() => exportDOCX(title, headers, exportRows, { gradeColIndexes: [4, 5, 6, 7], thresholds, maxScore })} disabled={!selSection} data-testid="export-docx-button" className="flex-1 sm:flex-none"><FileType className="h-4 w-4 me-2" />DOCX</Button>
+          <Button variant="outline" onClick={() => printReport(title, headers, exportRows, { gradeColIndexes: [4, 5, 6, 7], thresholds, maxScore })} disabled={!selSection} data-testid="print-button" className="flex-1 sm:flex-none"><Printer className="h-4 w-4 me-2" />طباعة</Button>
         </div>
       </div>
 
@@ -129,6 +132,8 @@ export default function Reports() {
               <TableRow>
                 <TableHead>الطالب</TableHead>
                 <TableHead>الرقم</TableHead>
+                <TableHead>الشعبة</TableHead>
+                <TableHead>المرحلة</TableHead>
                 <TableHead className="text-center">متوسط يومي</TableHead>
                 <TableHead className="text-center">متوسط شهري</TableHead>
                 <TableHead className="text-center">متوسط امتحان</TableHead>
@@ -137,18 +142,22 @@ export default function Reports() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">اختر الشعبة لعرض التقرير</TableCell></TableRow>}
-              {rows.map((r) => (
+              {rows.length === 0 && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground py-8">اختر الشعبة لعرض التقرير</TableCell></TableRow>}
+              {rows.map((r) => {
+                const sec = sections.find((x) => x.id === r.student.section_id);
+                return (
                 <TableRow key={r.student.id} data-testid={`report-row-${r.student.id}`}>
                   <TableCell className="font-medium">{r.student.full_name}</TableCell>
                   <TableCell className="tabular-nums">{r.student.student_number || "—"}</TableCell>
+                  <TableCell>{sec?.name || "—"}</TableCell>
+                  <TableCell>{r.student.grade_level || sec?.grade_level || "—"}</TableCell>
                   <TableCell className="text-center"><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(r.daily, thresholds, maxScore)}`}>{r.daily.toFixed(1)}</span></TableCell>
                   <TableCell className="text-center"><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(r.monthly, thresholds, maxScore)}`}>{r.monthly.toFixed(1)}</span></TableCell>
                   <TableCell className="text-center"><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(r.exam, thresholds, maxScore)}`}>{r.exam.toFixed(1)}</span></TableCell>
                   <TableCell className="text-center"><span className={`inline-block px-3 py-1 rounded-md font-mono font-bold ${gradeColorClass(r.final, thresholds, maxScore)}`}>{r.final.toFixed(2)}</span></TableCell>
                   <TableCell className="text-center tabular-nums">{r.grades.length}</TableCell>
                 </TableRow>
-              ))}
+              );})}
             </TableBody>
           </Table>
         </CardContent>

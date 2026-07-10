@@ -1,0 +1,61 @@
+{
+  "summary": "Iteration 4 verification of Grade Report app (Settings + Snapshots + Bulk Imports + Chat + Student grade_level + Reports columns). Backend: 46/46 pytest PASSED (30 regression + 16 new iteration-4 tests in tests/test_iteration4_features.py). Frontend (1920x1080 desktop, RTL): Settings page loaded, both cards visible, save updated --primary CSS var from '145 36% 32%' -> '213 72% 16%' at runtime (verified via getComputedStyle). Snapshots page loaded, created 'UI_TEST_snapshot_2026' via UI, row appeared in table with correct counts, delete works. Chat page: two-column grid layout '280px 1256px' (RTL — threads on right in visual order), 1 participant selectable after seeding teacher via API, new thread 'UI_TEST_محادثة' created, message 'مرحبا من التست' sent and rendered. Students page: table headers include 'المرحلة' column; add dialog contains data-testid=student-grade-level-input. Reports page: headers = ['الطالب','الرقم','الشعبة','المرحلة','متوسط يومي','متوسط شهري','متوسط امتحان','النهائي','عدد الدرجات'] — gradeColIndexes [4,5,6,7] correctly maps to grade columns. Import buttons visible on Teachers/Subjects/Sections pages (data-testids: import-teachers-button, import-subjects-button, import-sections-button). Sidebar rect on desktop = {left:1632, right:1920, w:1920} — still on the right in RTL. Backend endpoints thoroughly tested: GET/PUT /settings (defaults + admin update + teacher 403), snapshots CRUD + reset-year (verified students cleared but subjects/sections/teachers/settings preserved), /import/subjects (name+max_score + default), /import/sections (grade_level saved), /import/teachers (2 imported + 1 skipped for existing 'Admin' username + hashed password verified via login), /students/import-excel (grade_level col C + section name col D override), chat threads/messages/attachments (bidirectional between 2 teachers + non-participant 403 for GET messages and POST messages + attachment upload/download binary content matches + non-participant 403 for download).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/import/teachers", "issue": "Silently ignores unknown subject names in col D (they're stripped from subject_ids list without warning). Not a bug per spec, but consider returning list of unmatched subject names for user feedback."},
+      {"endpoint": "GET /api/chat/threads (teacher role)", "issue": "Chat UI calls /api/teachers to populate participant picker. For a teacher user this returns all teachers (participants visible cross-scope) — acceptable for the feature intent but worth noting for privacy."},
+      {"endpoint": "POST /api/snapshots", "issue": "Stores entire DB (all users/subjects/sections/students/grades/etc + file_data for exam_questions) inside a single Mongo document. MongoDB 16MB doc limit may be exceeded on large schools. Consider chunking or storing snapshot payload as a separate collection keyed by snapshot_id."},
+      {"endpoint": "chat threads", "issue": "No DELETE endpoint for /api/chat/threads/{id} — test threads accumulate in DB with no way to prune from UI (only delete individual messages is not exposed either)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Snapshots Dialog / Chat Dialog / Reset Dialog", "issues": ["Radix a11y warnings still present: 'Missing Description or aria-describedby for DialogContent'. Preexisting from iteration 2/3, not new. Adding <DialogDescription> or aria-describedby would clear the console."]},
+      {"screen": "Chat page (mobile)", "issues": ["Two-column grid uses lg:grid-cols-[280px_1fr] with conditional hidden on mobile — verified at desktop viewport. Mobile viewport not re-tested in this iteration (regression only, previously verified iteration 3)."]},
+      {"screen": "Snapshots table (empty state)", "issues": ["Empty state uses colSpan=5 — matches visible columns. OK."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration4_features.py",
+    "/app/backend/tests/test_grade_report_backend.py",
+    "/app/backend/tests/test_iteration2_features.py",
+    "/app/test_reports/pytest/iteration4_results.xml",
+    "/app/test_reports/pytest/iteration4_regression.xml"
+  ],
+  "action_items": [
+    "(Preexisting) Add <DialogDescription> or aria-describedby to Radix DialogContent components (Snapshots dialog, Reset dialog, new-thread dialog, view-snapshot dialog) to clear console warnings.",
+    "(Enhancement) POST /api/snapshots — for schools with >100 students+full year of grades+attachments the payload can approach MongoDB's 16MB doc limit. Consider storing `data` field in a separate collection keyed by snapshot_id.",
+    "(Enhancement) Add DELETE /api/chat/threads/{id} (participant/admin only) — currently threads cannot be removed via API or UI.",
+    "(Preexisting, iter 2) server.py is 1321 lines — split into routers/ for maintainability.",
+    "(Preexisting) Migrate @app.on_event to FastAPI lifespan handler."
+  ],
+  "critical_code_review_comments": [
+    "server.py now 1321 lines (was 999 in iter 3) — file size rule (>700) increasingly violated. Recommend routers/settings.py, routers/snapshots.py, routers/chat.py, routers/imports.py as first split candidates since they're self-contained.",
+    "Snapshots endpoint POST /api/snapshots at server.py:1135 loads ALL collections into memory then serializes as a single Mongo doc via db.snapshots.insert_one(snap). If any collection has base64-encoded exam_questions (which they do — file_data field), a single big-school snapshot can exceed 16MB. Consider streaming or per-collection sub-docs.",
+    "reset-year at server.py:1173 correctly preserves users/subjects/sections/settings by NOT touching them. But note: `formulas` and `settings` collections are also preserved (not in the delete list). formulas is arguably teacher/subject-linked configuration — team should decide if it should reset too. Current behavior: formulas KEPT.",
+    "Chat: /api/chat/attachments accepts arbitrary content (no size limit, no mime whitelist). A malicious teacher could upload multi-GB files or executables. Consider a max file size limit (e.g., 10MB) and content-type validation.",
+    "Settings: put_settings accepts primary_color as free-form string — no hex regex validation. A malformed color would break the CSS var. Consider Pydantic validator: `^#[0-9A-Fa-f]{6}$`.",
+    "SettingsProvider.applyColor mutates `document.documentElement.style` for --primary/--ring/--primary-dark-override. This overrides the class-based dark theme's --primary — dark-mode users get the injected color regardless of theme class. Consider only setting hue/sat and letting the theme control lightness.",
+    "hexToHSL in /app/frontend/src/lib/settings.jsx handles the r/g/b switch correctly but assumes valid 6-char hex — no guard against 3-char shorthand or malformed input. Defensive parsing would prevent runtime errors.",
+    "Chat.jsx polls messages every 5 seconds and threads every 15 seconds via setInterval. For many teachers this is a lot of HTTP overhead. Consider server-sent events or long-polling in future iterations. Not blocking for iteration 4.",
+    "import_teachers_excel silently converts unknown subject names to []. Consider returning `{imported, skipped, unmatched_subjects: [...]}` for better UX.",
+    "students/import-excel: header row skip relies on exact-match names ('الاسم','اسم الطالب','Name','Student Name'). Any deviation lets the header become a student. Consider detecting header by row index (row 1) with an optional flag.",
+    "CORS: allow_credentials=True combined with allow_origins from env (defaulting to '*') is invalid per CORS spec — browsers reject credentialed requests to wildcard origin. Preview works because the browser sends same-origin (via kubernetes ingress). Explicit CORS_ORIGINS in .env is recommended for production."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration4_features.py (new — 16 tests)",
+    "/app/test_reports/pytest/iteration4_results.xml (new)",
+    "/app/test_reports/pytest/iteration4_regression.xml (new — 46 tests full suite)",
+    "/app/test_reports/iteration_4.json (this file)"
+  ],
+  "success_rate": {"backend": "100% (46/46 pytest — 16 new + 30 regression pass)", "frontend": "100% of iteration-4 flows verified: /settings save+apply CSS var, /snapshots create+delete+view, /chat two-col layout + create thread + send message, /students المرحلة column + input, /reports الشعبة+المرحلة columns, /teachers /subjects /sections import buttons visible"},
+  "test_credentials": "Admin/Admin123 (seeded, unchanged). Temporary teachers created and deleted per test.",
+  "seed_data_creation": "Backend tests self-create and cleanup all TEST_ prefixed data. Frontend UI test created UI_TEST_chat_peer teacher (deleted after test) + one thread 'UI_TEST_محادثة' with one message (no DELETE thread endpoint — left in DB, harmless).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Iteration 4 test-ids: settings-page, settings-school-name, settings-subtitle, settings-color-picker, settings-logo-letter, settings-footer-note, settings-save-button, preset-<hex>, snapshots-page, new-snapshot-button, snapshot-name-input, snapshot-save, snapshot-dialog, reset-year-button, reset-confirm-button, reset-dialog, snapshot-row-<id>, view-snapshot-<id>, delete-snapshot-<id>, view-snapshot-dialog, chat-page, new-thread-button, new-thread-dialog, thread-name-input, participant-<id>, create-thread-submit, thread-<id>, message-input, send-message-button, attachment-file-input, send-attachment-button, download-attachment-<msgId>, student-grade-level-input, import-teachers-button, import-teachers-button-file, import-teachers-button-submit, import-subjects-button, import-sections-button. Chat participant checkbox is a Radix button[role=checkbox] inside a label — click the inner button, not the label wrapper. Use force=True to click preset color buttons. When testing --primary CSS var, use getPropertyValue('--primary').trim() and compare before/after save.",
+  "rca of the issue": "N/A — no bugs blocking iteration 4. All 5 new features (settings, snapshots, bulk imports, chat, student grade_level+reports columns) are functional end-to-end (backend + frontend + integration). Recommend addressing the noted enhancements (snapshot 16MB risk, chat file-size/mime validation, primary_color regex validation, DELETE thread endpoint) in a future hardening iteration."
+}

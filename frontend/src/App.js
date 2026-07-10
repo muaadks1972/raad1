@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
+import { SettingsProvider } from "@/lib/settings";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Layout from "@/components/Layout";
 import Login from "@/pages/Login";
@@ -23,6 +24,9 @@ import GradeCategories from "@/pages/GradeCategories";
 import Lessons from "@/pages/Lessons";
 import Schedule from "@/pages/Schedule";
 import QuickEntry from "@/pages/QuickEntry";
+import Settings from "@/pages/Settings";
+import Snapshots from "@/pages/Snapshots";
+import Chat from "@/pages/Chat";
 import InstallPrompt from "@/components/InstallPrompt";
 import "@/App.css";
 
@@ -34,9 +38,10 @@ function App() {
 
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
+      <SettingsProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
             <Route path="/login" element={<Login />} />
             <Route
               element={
@@ -60,6 +65,9 @@ function App() {
               <Route path="/reports" element={<Reports />} />
               <Route path="/custom-report" element={<ProtectedRoute requireAdmin><CustomReport /></ProtectedRoute>} />
               <Route path="/backup" element={<ProtectedRoute requireAdmin><Backup /></ProtectedRoute>} />
+              <Route path="/snapshots" element={<ProtectedRoute requireAdmin><Snapshots /></ProtectedRoute>} />
+              <Route path="/settings" element={<ProtectedRoute requireAdmin><Settings /></ProtectedRoute>} />
+              <Route path="/chat" element={<Chat />} />
               <Route path="/guide" element={<Guide />} />
               <Route path="/profile" element={<Profile />} />
             </Route>
@@ -68,6 +76,7 @@ function App() {
         <Toaster richColors position="top-center" />
         <InstallPrompt />
       </AuthProvider>
+      </SettingsProvider>
     </ThemeProvider>
   );
 }

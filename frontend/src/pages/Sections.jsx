@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import ImportExcelButton from "@/components/ImportExcelButton";
 
 export default function Sections() {
   const [rows, setRows] = useState([]);
@@ -48,7 +49,9 @@ export default function Sections() {
         title="الشعب الدراسية"
         description="إنشاء الشعب وربطها بالمدرسين"
         action={
-          <Dialog open={open} onOpenChange={setOpen}>
+          <>
+            <ImportExcelButton endpoint="/import/sections" label="استيراد Excel" testId="import-sections-button" hint="الأعمدة: A=اسم الشعبة, B=المرحلة (اختياري)" onDone={load} />
+            <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button onClick={openNew} data-testid="add-section-button"><Plus className="h-4 w-4 me-2" />شعبة جديدة</Button>
             </DialogTrigger>
@@ -79,6 +82,7 @@ export default function Sections() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          </>
         }
       />
 

@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Pencil, Trash2, KeyRound } from "lucide-react";
 import { toast } from "sonner";
+import ImportExcelButton from "@/components/ImportExcelButton";
 
 export default function Teachers() {
   const [teachers, setTeachers] = useState([]);
@@ -75,7 +76,15 @@ export default function Teachers() {
         title="المدرسين"
         description="إنشاء حسابات المدرسين وربطها بالمواد التدريسية"
         action={
-          <Dialog open={open} onOpenChange={setOpen}>
+          <>
+            <ImportExcelButton
+              endpoint="/import/teachers"
+              label="استيراد Excel"
+              testId="import-teachers-button"
+              hint={`الأعمدة المتوقعة:\n- A: الاسم الكامل\n- B: اسم المستخدم\n- C: كلمة المرور\n- D: أسماء المواد مفصولة بـ |`}
+              onDone={load}
+            />
+            <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button onClick={openNew} data-testid="add-teacher-button"><Plus className="h-4 w-4 me-2" />مدرس جديد</Button>
             </DialogTrigger>
@@ -117,6 +126,7 @@ export default function Teachers() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          </>
         }
       />
 

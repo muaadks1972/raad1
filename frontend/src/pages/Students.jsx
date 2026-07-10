@@ -20,7 +20,7 @@ export default function Students() {
   const [selSection, setSelSection] = useState("all");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ full_name: "", student_number: "", section_id: "" });
+  const [form, setForm] = useState({ full_name: "", student_number: "", section_id: "", grade_level: "" });
   const [importOpen, setImportOpen] = useState(false);
   const [importSection, setImportSection] = useState("");
   const fileRef = useRef(null);
@@ -36,8 +36,8 @@ export default function Students() {
   };
   useEffect(() => { load(); }, [selSection]);
 
-  const openNew = () => { setEditing(null); setForm({ full_name: "", student_number: "", section_id: selSection !== "all" ? selSection : (sections[0]?.id || "") }); setOpen(true); };
-  const openEdit = (s) => { setEditing(s); setForm({ full_name: s.full_name, student_number: s.student_number || "", section_id: s.section_id || "" }); setOpen(true); };
+  const openNew = () => { setEditing(null); setForm({ full_name: "", student_number: "", section_id: selSection !== "all" ? selSection : (sections[0]?.id || ""), grade_level: "" }); setOpen(true); };
+  const openEdit = (s) => { setEditing(s); setForm({ full_name: s.full_name, student_number: s.student_number || "", section_id: s.section_id || "", grade_level: s.grade_level || "" }); setOpen(true); };
   const save = async () => {
     if (!form.full_name) return toast.error("اسم الطالب مطلوب");
     try {
@@ -118,7 +118,10 @@ export default function Students() {
                 <DialogHeader><DialogTitle>{editing ? "تعديل طالب" : "طالب جديد"}</DialogTitle></DialogHeader>
                 <div className="space-y-3">
                   <div><Label>الاسم</Label><Input data-testid="student-name-input" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
-                  <div><Label>رقم الطالب</Label><Input data-testid="student-number-input" value={form.student_number} onChange={(e) => setForm({ ...form, student_number: e.target.value })} /></div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div><Label>رقم الطالب</Label><Input data-testid="student-number-input" value={form.student_number} onChange={(e) => setForm({ ...form, student_number: e.target.value })} /></div>
+                    <div><Label>المرحلة</Label><Input data-testid="student-grade-level-input" value={form.grade_level} onChange={(e) => setForm({ ...form, grade_level: e.target.value })} placeholder="مثال: الأول متوسط" /></div>
+                  </div>
                   <div>
                     <Label>الشعبة</Label>
                     <Select value={form.section_id} onValueChange={(v) => setForm({ ...form, section_id: v })}>
@@ -156,16 +159,18 @@ export default function Students() {
               <TableRow>
                 <TableHead>الاسم</TableHead>
                 <TableHead>الرقم</TableHead>
+                <TableHead>المرحلة</TableHead>
                 <TableHead>الشعبة</TableHead>
                 <TableHead className="text-left">إجراءات</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-8">لا يوجد طلبة</TableCell></TableRow>}
+              {rows.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">لا يوجد طلبة</TableCell></TableRow>}
               {rows.map((s) => (
                 <TableRow key={s.id} data-testid={`student-row-${s.id}`}>
                   <TableCell className="font-medium">{s.full_name}</TableCell>
                   <TableCell className="tabular-nums">{s.student_number || "—"}</TableCell>
+                  <TableCell>{s.grade_level || "—"}</TableCell>
                   <TableCell>
                     <Select value={s.section_id || ""} onValueChange={(v) => moveStudent(s, v)}>
                       <SelectTrigger className="w-48 h-8" data-testid={`move-student-${s.id}`}><SelectValue placeholder="—">{sectionName(s.section_id)}</SelectValue></SelectTrigger>

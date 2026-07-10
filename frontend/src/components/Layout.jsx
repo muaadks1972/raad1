@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
+import { useSettings } from "@/lib/settings";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import BottomNav from "@/components/BottomNav";
@@ -10,6 +11,7 @@ import {
   ClipboardList, FunctionSquare, FileText, FileBarChart, HardDriveDownload,
   BookOpenText, Moon, Sun, LogOut, User, FileQuestion, ChevronLeft,
   GraduationCap as SchoolIcon, Menu, Tags, Link as LinkIcon, CalendarClock,
+  Cog, Archive, MessageCircle,
 } from "lucide-react";
 
 const nav = [
@@ -27,22 +29,28 @@ const nav = [
   { to: "/schedule", label: "الجدول الأسبوعي", icon: CalendarClock, roles: ["admin", "teacher"], testid: "nav-schedule" },
   { to: "/reports", label: "التقارير", icon: FileText, roles: ["admin", "teacher"], testid: "nav-reports" },
   { to: "/custom-report", label: "تقرير مخصص", icon: FileBarChart, roles: ["admin"], testid: "nav-custom-report" },
+  { to: "/chat", label: "المحادثات", icon: MessageCircle, roles: ["admin", "teacher"], testid: "nav-chat" },
   { to: "/backup", label: "النسخ الاحتياطي", icon: HardDriveDownload, roles: ["admin"], testid: "nav-backup" },
+  { to: "/snapshots", label: "النسخ السنوية", icon: Archive, roles: ["admin"], testid: "nav-snapshots" },
+  { to: "/settings", label: "إعدادات المدرسة", icon: Cog, roles: ["admin"], testid: "nav-settings" },
   { to: "/guide", label: "دليل الاستخدام", icon: BookOpenText, roles: ["admin", "teacher"], testid: "nav-guide" },
 ];
 
-function SidebarContent({ items, user, theme, toggle, logout, navigate, onNav }) {
+function SidebarContent({ items, user, theme, toggle, logout, navigate, settings, onNav }) {
+  const schoolName = settings?.school_name || "متوسطة كريمة آل البيت";
+  const subtitle = settings?.subtitle || "سجل الدرجات والمتابعة";
+  const logo = settings?.logo_letter || "ك";
   return (
     <div className="flex flex-col h-full">
       {/* Brand header */}
       <div className="bg-primary text-primary-foreground p-5 flex items-center gap-3">
-        <div className="h-11 w-11 rounded-md bg-primary-foreground/15 grid place-content-center backdrop-blur-sm">
-          <SchoolIcon className="h-6 w-6" />
+        <div className="h-11 w-11 rounded-md bg-primary-foreground/15 grid place-content-center backdrop-blur-sm font-display font-black text-xl">
+          {logo}
         </div>
-        <div className="leading-tight flex-1">
+        <div className="leading-tight flex-1 min-w-0">
           <div className="text-[11px] font-medium tracking-[0.15em] opacity-80 font-display">GRADE REPORT</div>
-          <div className="font-display font-bold text-base">متوسطة كريمة آل البيت</div>
-          <div className="text-[11px] opacity-80 mt-0.5">سجل الدرجات والمتابعة</div>
+          <div className="font-display font-bold text-base truncate">{schoolName}</div>
+          <div className="text-[11px] opacity-80 mt-0.5 truncate">{subtitle}</div>
         </div>
       </div>
 
@@ -112,11 +120,12 @@ function SidebarContent({ items, user, theme, toggle, logout, navigate, onNav })
 export default function Layout() {
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
+  const { settings } = useSettings();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const items = nav.filter((n) => n.roles.includes(user?.role));
-  const sharedProps = { items, user, theme, toggle, logout, navigate };
+  const sharedProps = { items, user, theme, toggle, logout, navigate, settings };
 
   return (
     <div className="flex min-h-screen bg-background" data-testid="app-layout">
@@ -141,7 +150,7 @@ export default function Layout() {
           </Sheet>
           <div className="flex items-center gap-2 font-display font-bold text-sm min-w-0">
             <SchoolIcon className="h-5 w-5 shrink-0" />
-            <span className="truncate">متوسطة كريمة آل البيت</span>
+            <span className="truncate">{settings?.school_name || "متوسطة كريمة آل البيت"}</span>
           </div>
           <Button variant="ghost" size="icon" onClick={toggle} className="text-primary-foreground hover:bg-primary-foreground/10">
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -152,9 +161,9 @@ export default function Layout() {
           <Outlet />
         </div>
         <footer className="py-4 text-center text-xs text-muted-foreground px-4 pb-20 lg:pb-4">
-          <span>تطوير المهندس معاد كاظم</span>
+          <span>{settings?.footer_note || "تطوير المهندس معاد كاظم"}</span>
           <span className="opacity-50 mx-2">·</span>
-          <span>© {new Date().getFullYear()} متوسطة كريمة آل البيت</span>
+          <span>© {new Date().getFullYear()} {settings?.school_name || "متوسطة كريمة آل البيت"}</span>
         </footer>
       </main>
 

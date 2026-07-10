@@ -128,12 +128,14 @@ class StudentIn(BaseModel):
     full_name: str
     section_id: Optional[str] = None
     student_number: Optional[str] = None
+    grade_level: Optional[str] = None  # مرحلة الطالب
 
 
 class StudentUpdate(BaseModel):
     full_name: Optional[str] = None
     section_id: Optional[str] = None
     student_number: Optional[str] = None
+    grade_level: Optional[str] = None
 
 
 class GradeIn(BaseModel):
@@ -410,6 +412,7 @@ async def create_student(body: StudentIn, user: dict = Depends(current_user)):
         "full_name": body.full_name,
         "section_id": body.section_id,
         "student_number": body.student_number,
+        "grade_level": body.grade_level,
         "created_at": now_iso(),
     }
     await db.students.insert_one(doc)
@@ -437,16 +440,28 @@ async def delete_student(student_id: str, admin: dict = Depends(require_admin)):
 @api.post("/students/import-excel")
 async def import_students_excel(
     file: UploadFile = File(...),
-    section_id: str = Form(...),
+    section_id: Optional[str] = Form(None),
     admin: dict = Depends(require_admin),
 ):
-    """Import students from an Excel file. Expects first column to be the student name."""
+    """Import students from Excel.
+
+    Expected columns (case-insensitive, Arabic or English):
+    - Column A: student name (required)
+    - Column B: student number (optional)
+    - Column C: grade level / مرحلة (optional)
+    - Column D: section name / الشعبة (optional — if given and no section_id form param, auto-map)
+    """
     content = await file.read()
     try:
         wb = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"ملف Excel غير صالح: {exc}")
     ws = wb.active
+
+    # Build section name -> id lookup for column D fallback
+    all_sections = await db.sections.find().to_list(500)
+    section_by_name = {s["name"]: s["id"] for s in all_sections}
+
     imported = 0
     for row in ws.iter_rows(min_row=1, values_only=True):
         if not row:
@@ -458,11 +473,17 @@ async def import_students_excel(
         if name in ("الاسم", "اسم الطالب", "Name", "Student Name"):
             continue
         number = str(row[1]).strip() if len(row) > 1 and row[1] is not None else None
+        grade_level = str(row[2]).strip() if len(row) > 2 and row[2] is not None else None
+        row_section = None
+        if len(row) > 3 and row[3] is not None:
+            row_section = section_by_name.get(str(row[3]).strip())
+        target_section = row_section or section_id
         await db.students.insert_one({
             "id": new_id(),
             "full_name": name,
             "student_number": number,
-            "section_id": section_id,
+            "grade_level": grade_level,
+            "section_id": target_section,
             "created_at": now_iso(),
         })
         imported += 1
@@ -976,6 +997,310 @@ async def create_schedule(body: ScheduleIn, admin: dict = Depends(require_admin)
 async def delete_schedule(sid: str, admin: dict = Depends(require_admin)):
     await db.schedule.delete_one({"id": sid})
     return {"ok": True}
+
+
+# ------------------------------------------------------------------ BULK IMPORT
+def _parse_excel_rows(content: bytes) -> List[List[Any]]:
+    wb = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    ws = wb.active
+    rows = []
+    for row in ws.iter_rows(min_row=1, values_only=True):
+        if not row:
+            continue
+        rows.append([("" if v is None else str(v).strip()) for v in row])
+    return rows
+
+
+@api.post("/import/subjects")
+async def import_subjects_excel(file: UploadFile = File(...), admin: dict = Depends(require_admin)):
+    """Excel columns: name (A), max_score (B, optional)."""
+    rows = _parse_excel_rows(await file.read())
+    imported = 0
+    for row in rows:
+        name = row[0]
+        if not name or name in ("الاسم", "المادة", "Subject", "Name"):
+            continue
+        try:
+            max_score = float(row[1]) if len(row) > 1 and row[1] else 100
+        except ValueError:
+            max_score = 100
+        await db.subjects.insert_one({
+            "id": new_id(),
+            "name": name,
+            "max_score": max_score,
+            "color_thresholds": {"excellent": 90, "good": 75, "medium": 60, "weak": 50},
+            "created_at": now_iso(),
+        })
+        imported += 1
+    return {"imported": imported}
+
+
+@api.post("/import/sections")
+async def import_sections_excel(file: UploadFile = File(...), admin: dict = Depends(require_admin)):
+    """Excel columns: name (A), grade_level (B, optional)."""
+    rows = _parse_excel_rows(await file.read())
+    imported = 0
+    for row in rows:
+        name = row[0]
+        if not name or name in ("الاسم", "الشعبة", "Section", "Name"):
+            continue
+        grade_level = row[1] if len(row) > 1 else ""
+        await db.sections.insert_one({
+            "id": new_id(),
+            "name": name,
+            "grade_level": grade_level,
+            "teacher_ids": [],
+            "created_at": now_iso(),
+        })
+        imported += 1
+    return {"imported": imported}
+
+
+@api.post("/import/teachers")
+async def import_teachers_excel(file: UploadFile = File(...), admin: dict = Depends(require_admin)):
+    """Excel columns: full_name (A), username (B), password (C), subject_names (D — pipe-separated)."""
+    rows = _parse_excel_rows(await file.read())
+    subjects = await db.subjects.find().to_list(500)
+    subj_by_name = {s["name"]: s["id"] for s in subjects}
+    imported, skipped = 0, 0
+    for row in rows:
+        full_name = row[0]
+        username = row[1] if len(row) > 1 else ""
+        password = row[2] if len(row) > 2 else "123456"
+        subj_field = row[3] if len(row) > 3 else ""
+        if not full_name or full_name in ("الاسم", "الاسم الكامل", "Name", "Full Name"):
+            continue
+        if not username:
+            skipped += 1
+            continue
+        if await db.users.find_one({"username": username}):
+            skipped += 1
+            continue
+        subject_ids = [subj_by_name[s.strip()] for s in subj_field.split("|") if s.strip() and s.strip() in subj_by_name]
+        await db.users.insert_one({
+            "id": new_id(),
+            "username": username,
+            "password_hash": hash_password(password),
+            "full_name": full_name,
+            "role": "teacher",
+            "subject_ids": subject_ids,
+            "created_at": now_iso(),
+        })
+        imported += 1
+    return {"imported": imported, "skipped": skipped}
+
+
+# ------------------------------------------------------------------ SETTINGS
+class SettingsIn(BaseModel):
+    school_name: Optional[str] = None
+    subtitle: Optional[str] = None
+    primary_color: Optional[str] = None  # HEX #RRGGBB
+    logo_letter: Optional[str] = None
+    footer_note: Optional[str] = None
+
+
+@api.get("/settings")
+async def get_settings(user: dict = Depends(current_user)):
+    doc = await db.settings.find_one({"key": "app"}) or {"key": "app"}
+    doc.pop("_id", None)
+    # Defaults
+    return {
+        "school_name": doc.get("school_name") or "متوسطة كريمة أل البيت",
+        "subtitle": doc.get("subtitle") or "سجل الدرجات والمتابعة",
+        "primary_color": doc.get("primary_color") or "#35704E",
+        "logo_letter": doc.get("logo_letter") or "ك",
+        "footer_note": doc.get("footer_note") or "تطوير المهندس معاد كاظم",
+    }
+
+
+@api.put("/settings")
+async def put_settings(body: SettingsIn, admin: dict = Depends(require_admin)):
+    updates = body.model_dump(exclude_none=True)
+    updates["updated_at"] = now_iso()
+    await db.settings.update_one({"key": "app"}, {"$set": updates}, upsert=True)
+    return await get_settings(admin)
+
+
+# ------------------------------------------------------------------ SNAPSHOTS
+class SnapshotIn(BaseModel):
+    name: str
+
+
+@api.get("/snapshots")
+async def list_snapshots(admin: dict = Depends(require_admin)):
+    docs = await db.snapshots.find({}, {"data": 0}).sort("created_at", -1).to_list(200)
+    return clean_list(docs)
+
+
+@api.post("/snapshots")
+async def create_snapshot(body: SnapshotIn, admin: dict = Depends(require_admin)):
+    """Snapshot: freeze current state under a name (e.g., 'دفعة 2026')."""
+    collections = ["users", "subjects", "sections", "students", "grades", "formulas", "grade_categories", "exam_questions", "lessons", "schedule"]
+    data: Dict[str, Any] = {}
+    counts: Dict[str, int] = {}
+    for c in collections:
+        docs = await db[c].find().to_list(50000)
+        for d in docs:
+            d.pop("_id", None)
+        data[c] = docs
+        counts[c] = len(docs)
+    snap = {
+        "id": new_id(),
+        "name": body.name,
+        "created_at": now_iso(),
+        "counts": counts,
+        "data": data,
+    }
+    await db.snapshots.insert_one(snap)
+    return {"id": snap["id"], "name": snap["name"], "counts": counts, "created_at": snap["created_at"]}
+
+
+@api.get("/snapshots/{sid}")
+async def get_snapshot(sid: str, admin: dict = Depends(require_admin)):
+    doc = await db.snapshots.find_one({"id": sid})
+    if not doc:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    doc.pop("_id", None)
+    return doc
+
+
+@api.delete("/snapshots/{sid}")
+async def delete_snapshot(sid: str, admin: dict = Depends(require_admin)):
+    await db.snapshots.delete_one({"id": sid})
+    return {"ok": True}
+
+
+@api.post("/snapshots/reset-year")
+async def reset_new_year(admin: dict = Depends(require_admin)):
+    """Reset student-related data for a new academic year.
+    Keeps: teachers, subjects, sections (structural), settings.
+    Clears: students, grades, exam_questions, lessons, schedule, grade_categories.
+    """
+    for c in ("students", "grades", "exam_questions", "lessons", "schedule", "grade_categories"):
+        await db[c].delete_many({})
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ CHAT
+class ThreadIn(BaseModel):
+    name: str
+    participant_ids: List[str] = []
+
+
+class MessageIn(BaseModel):
+    text: Optional[str] = None
+    thread_id: str
+
+
+@api.get("/chat/threads")
+async def list_threads(user: dict = Depends(current_user)):
+    q = {"participant_ids": user["id"]}
+    docs = await db.threads.find(q).sort("updated_at", -1).to_list(200)
+    return clean_list(docs)
+
+
+@api.post("/chat/threads")
+async def create_thread(body: ThreadIn, user: dict = Depends(current_user)):
+    participants = list({user["id"], *body.participant_ids})
+    doc = {
+        "id": new_id(),
+        "name": body.name,
+        "participant_ids": participants,
+        "created_by": user["id"],
+        "created_at": now_iso(),
+        "updated_at": now_iso(),
+        "last_message": None,
+    }
+    await db.threads.insert_one(doc)
+    return clean(doc)
+
+
+@api.get("/chat/threads/{tid}/messages")
+async def list_messages(tid: str, user: dict = Depends(current_user)):
+    thread = await db.threads.find_one({"id": tid})
+    if not thread:
+        raise HTTPException(status_code=404, detail="المحادثة غير موجودة")
+    if user["id"] not in thread.get("participant_ids", []):
+        raise HTTPException(status_code=403, detail="لست جزءاً من هذه المحادثة")
+    docs = await db.messages.find({"thread_id": tid}, {"file_data": 0}).sort("created_at", 1).to_list(500)
+    return clean_list(docs)
+
+
+@api.post("/chat/messages")
+async def send_message(body: MessageIn, user: dict = Depends(current_user)):
+    thread = await db.threads.find_one({"id": body.thread_id})
+    if not thread:
+        raise HTTPException(status_code=404, detail="المحادثة غير موجودة")
+    if user["id"] not in thread.get("participant_ids", []):
+        raise HTTPException(status_code=403, detail="لست جزءاً من هذه المحادثة")
+    if not body.text:
+        raise HTTPException(status_code=400, detail="النص فارغ")
+    doc = {
+        "id": new_id(),
+        "thread_id": body.thread_id,
+        "sender_id": user["id"],
+        "sender_name": user.get("full_name") or user.get("username"),
+        "text": body.text,
+        "created_at": now_iso(),
+    }
+    await db.messages.insert_one(doc)
+    await db.threads.update_one(
+        {"id": body.thread_id},
+        {"$set": {"updated_at": doc["created_at"], "last_message": body.text[:80]}},
+    )
+    return clean(doc)
+
+
+@api.post("/chat/attachments")
+async def send_attachment(
+    thread_id: str = Form(...),
+    text: Optional[str] = Form(None),
+    file: UploadFile = File(...),
+    user: dict = Depends(current_user),
+):
+    thread = await db.threads.find_one({"id": thread_id})
+    if not thread:
+        raise HTTPException(status_code=404, detail="المحادثة غير موجودة")
+    if user["id"] not in thread.get("participant_ids", []):
+        raise HTTPException(status_code=403, detail="لست جزءاً من هذه المحادثة")
+    import base64
+    content = await file.read()
+    doc = {
+        "id": new_id(),
+        "thread_id": thread_id,
+        "sender_id": user["id"],
+        "sender_name": user.get("full_name") or user.get("username"),
+        "text": text or "",
+        "filename": file.filename,
+        "content_type": file.content_type or "application/octet-stream",
+        "size": len(content),
+        "file_data": base64.b64encode(content).decode("ascii"),
+        "created_at": now_iso(),
+    }
+    await db.messages.insert_one(doc)
+    await db.threads.update_one(
+        {"id": thread_id},
+        {"$set": {"updated_at": doc["created_at"], "last_message": f"📎 {file.filename}"}},
+    )
+    out = {k: v for k, v in doc.items() if k != "file_data"}
+    return clean(out)
+
+
+@api.get("/chat/messages/{mid}/download")
+async def download_message_attachment(mid: str, user: dict = Depends(current_user)):
+    msg = await db.messages.find_one({"id": mid})
+    if not msg or not msg.get("file_data"):
+        raise HTTPException(status_code=404, detail="غير موجود")
+    thread = await db.threads.find_one({"id": msg["thread_id"]})
+    if not thread or user["id"] not in thread.get("participant_ids", []):
+        raise HTTPException(status_code=403, detail="ممنوع")
+    import base64
+    data = base64.b64decode(msg["file_data"])
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type=msg.get("content_type", "application/octet-stream"),
+        headers={"Content-Disposition": f'attachment; filename="{msg["filename"]}"'},
+    )
 
 
 # ------------------------------------------------------------------ HEALTH

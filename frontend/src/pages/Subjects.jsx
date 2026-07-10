@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogT
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import ImportExcelButton from "@/components/ImportExcelButton";
 
 const DEFAULT_THRESHOLDS = { excellent: 90, good: 75, medium: 60, weak: 50 };
 
@@ -46,7 +47,9 @@ export default function Subjects() {
         title="المواد التدريسية"
         description="إدارة المواد وتحديد الدرجة القصوى وعتبات الألوان"
         action={
-          <Dialog open={open} onOpenChange={setOpen}>
+          <>
+            <ImportExcelButton endpoint="/import/subjects" label="استيراد Excel" testId="import-subjects-button" hint="الأعمدة: A=اسم المادة, B=الدرجة القصوى" onDone={load} />
+            <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button onClick={openNew} data-testid="add-subject-button"><Plus className="h-4 w-4 me-2" />مادة جديدة</Button>
             </DialogTrigger>
@@ -78,6 +81,7 @@ export default function Subjects() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          </>
         }
       />
 
