@@ -81,6 +81,7 @@ export default function Teachers() {
               endpoint="/import/teachers"
               label="استيراد Excel"
               testId="import-teachers-button"
+              templateUrl="/templates/teachers_template.xlsx"
               hint={`الأعمدة المتوقعة:\n- A: الاسم الكامل\n- B: اسم المستخدم\n- C: كلمة المرور\n- D: أسماء المواد مفصولة بـ |`}
               onDone={load}
             />

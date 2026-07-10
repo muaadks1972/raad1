@@ -48,7 +48,7 @@ export default function Subjects() {
         description="إدارة المواد وتحديد الدرجة القصوى وعتبات الألوان"
         action={
           <>
-            <ImportExcelButton endpoint="/import/subjects" label="استيراد Excel" testId="import-subjects-button" hint="الأعمدة: A=اسم المادة, B=الدرجة القصوى" onDone={load} />
+            <ImportExcelButton endpoint="/import/subjects" label="استيراد Excel" testId="import-subjects-button" templateUrl="/templates/subjects_template.xlsx" hint="الأعمدة: A=اسم المادة, B=الدرجة القصوى" onDone={load} />
             <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button onClick={openNew} data-testid="add-subject-button"><Plus className="h-4 w-4 me-2" />مادة جديدة</Button>

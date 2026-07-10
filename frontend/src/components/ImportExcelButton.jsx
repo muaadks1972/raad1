@@ -3,7 +3,7 @@ import { api, apiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
-import { Upload } from "lucide-react";
+import { Upload, FileDown } from "lucide-react";
 import { toast } from "sonner";
 
 /**
@@ -11,9 +11,10 @@ import { toast } from "sonner";
  *  - endpoint: API path (e.g. "/import/teachers")
  *  - label:    button text
  *  - hint:     description shown in dialog
+ *  - templateUrl: path to downloadable Excel template (optional)
  *  - onDone:   callback after successful import
  */
-export default function ImportExcelButton({ endpoint, label = "استيراد Excel", hint, onDone, testId }) {
+export default function ImportExcelButton({ endpoint, label = "استيراد Excel", hint, templateUrl, onDone, testId }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const ref = useRef(null);
@@ -41,6 +42,18 @@ export default function ImportExcelButton({ endpoint, label = "استيراد Ex
       <DialogContent>
         <DialogHeader><DialogTitle>{label}</DialogTitle></DialogHeader>
         <div className="space-y-3">
+          {templateUrl && (
+            <a
+              href={templateUrl}
+              download
+              className="flex items-center gap-2 px-3 py-2 rounded-md border border-dashed border-primary/40 bg-primary/5 hover:bg-primary/10 text-sm transition-colors"
+              data-testid={`${testId}-template`}
+            >
+              <FileDown className="h-4 w-4 text-primary" />
+              <span className="text-primary font-medium">تحميل قالب Excel جاهز</span>
+              <span className="text-xs text-muted-foreground me-auto">مليء ببيانات نموذجية</span>
+            </a>
+          )}
           {hint && <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line">{hint}</p>}
           <Input ref={ref} type="file" accept=".xlsx,.xls" data-testid={`${testId}-file`} />
         </div>
