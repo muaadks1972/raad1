@@ -44,20 +44,35 @@
 - Backup: JSON create + restore (preserves admin). SQLite + Access (CSV ZIP) exports.
 - Guide page with accordion sections.
 - RTL layout with sidebar on the right (verified visually).
-- Testing agent: 19/19 backend tests + full frontend flow.
+- Mobile PWA (manifest, SW, install prompt) + bottom navigation + QuickEntry swipe mode.
+- School Settings (name, subtitle, primary color, logo letter, footer note) — dynamic branding across UI and exports.
+- Yearly snapshots + internal teacher chat + exam-questions upload.
+- Grade Level (الصف) on students, sections, custom-report filter.
+
+## Iteration 5 (2026-02-XX) — 5 P0 items
+- **Exam categories visible in Grades record**: chips on context card, per-category columns in summary table, dedicated "تصنيف الامتحان" column in saved-grades table.
+- **Strict teacher-student linkage**: `/api/grades` and `/api/reports/custom` scope by `subject_ids ∩ section_ids` for teachers; POST `/api/grades` blocks non-owners with 403.
+- **Multi-page PDF header repeat**: `exportPDF` rewritten to chunk rows (~18/page) and rebuild school header + subtitle + report title + table headers on every page. `printReport` uses `<thead>` with `display: table-header-group` for browser-native repetition.
+- **Report layout revamp**: new detailed section on Reports page — اسم الطالب + المرحلة + الشعبة + المادة + تصنيف الامتحان + الدرجة + التاريخ. CustomReport gains a "category" column.
+- **School Settings discoverability**: prominent primary button in sidebar bottom + gear icon in mobile top bar (both admin-only).
+- Backend response for `/api/reports/custom` now includes `categories` list for enriched category-name rendering.
+- Tests: 13/13 new pytest cases + 58/59 regression (one obsolete iteration2 assertion rewritten to match the new scoping rule).
 
 ## Prioritized Backlog
-### P1
-- Migrate FastAPI startup/shutdown to lifespan handler.
-- Add `DialogDescription` to Radix dialogs to silence a11y warnings.
-- Partial PATCH models for subjects/sections (`SubjectUpdate`, `SectionUpdate`).
-- Tighten CORS to explicit origin.
-
 ### P2
+- Multi-tenant (independent DBs per school) — deferred.
+- Daily automated Excel backup to a chosen path — needs cron/DevOps setup.
+- Unified 1-click Excel bootstrap (single file, 4 sheets: teachers/subjects/sections/students).
+- Split `server.py` (>1400 lines) into `routers/imports.py`, `routers/chat.py`, `routers/snapshots.py`, `routers/settings.py`.
+- Migrate to FastAPI lifespan handler.
+- Consider `jsPDF.autoTable` (text-based, faster, selectable text) as an alternative to html2canvas-based PDF for large reports (>200 students).
 - SMS/email notifications for parents when grades drop below threshold.
 - Bulk grade entry mode (Excel-like keyboard nav across the section table).
 - Per-report signature line (المدير + المدرس) in exports.
 - Two-factor auth for admin.
+
+### Removed
+- ~~P1 items (a11y warnings, partial PATCH models, CORS)~~ — completed in earlier iterations.
 
 ## Test Credentials
 - Admin / Admin123 (see `/app/memory/test_credentials.md`).

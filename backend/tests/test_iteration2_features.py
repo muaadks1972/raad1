@@ -141,7 +141,10 @@ class TestStudentScoping:
 
 # ---- Grades scoping ------------------------------------------------------
 class TestGradesScoping:
-    def test_teacher_sees_only_own_grades(self, admin, teacher_a, teacher_b, two_subjects, two_sections):
+    def test_teacher_sees_all_grades_in_assigned_subject_and_section(self, admin, teacher_a, teacher_b, two_subjects, two_sections):
+        """Iteration 5 P0#3: teacher visibility scoped by subject_ids+section_ids (not by grade creator).
+        A teacher assigned to (subject sub1, section sa) sees BOTH self-created and admin-created grades
+        that match their (subject, section). Other teachers see nothing."""
         sub1, _ = two_subjects
         sa, _ = two_sections
         stu = admin.post(f"{API}/students", json={"full_name": "TEST_it2_gradeStu", "section_id": sa}).json()
@@ -152,21 +155,21 @@ class TestGradesScoping:
         })
         assert gA.status_code == 200, gA.text
         gA_id = gA.json()["id"]
-        # admin creates a grade (teacher_id = admin id)
+        # admin creates a grade (teacher_id = admin id) in the SAME subject+section
         gAdmin = admin.post(f"{API}/grades", json={
             "student_id": stu["id"], "subject_id": sub1, "section_id": sa,
             "grade_type": "exam", "score": 40, "exam_date": "2026-01-15"
         }).json()
 
         try:
-            # teacher_a should see gA but NOT gAdmin (teacher_id differs)
+            # teacher_a should see BOTH gA and gAdmin (both are in teacher_a's assigned subject+section)
             r = teacher_a["session"].get(f"{API}/grades", params={"student_id": stu["id"]})
             assert r.status_code == 200
             ids = [g["id"] for g in r.json()]
             assert gA_id in ids
-            assert gAdmin["id"] not in ids
+            assert gAdmin["id"] in ids  # new spec: visible because subject+section match
 
-            # teacher_b sees neither (no grades of theirs)
+            # teacher_b sees neither (not assigned to sub1 or sa)
             r = teacher_b["session"].get(f"{API}/grades", params={"student_id": stu["id"]})
             assert r.status_code == 200
             ids = [g["id"] for g in r.json()]
