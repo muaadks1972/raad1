@@ -22,9 +22,32 @@ root.render(
   </React.StrictMode>,
 );
 
-// Register PWA service worker (production only, best-effort)
+// Register PWA service worker + auto-refresh on update.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => { /* ignore */ });
+    navigator.serviceWorker.register("/sw.js").then((reg) => {
+      // Detect a waiting worker and force it to activate + reload page.
+      const activate = (worker) => {
+        if (!worker) return;
+        worker.postMessage("SKIP_WAITING");
+      };
+      if (reg.waiting) activate(reg.waiting);
+      reg.addEventListener("updatefound", () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener("statechange", () => {
+          if (nw.state === "installed" && navigator.serviceWorker.controller) {
+            activate(nw);
+          }
+        });
+      });
+      // When the new SW takes control, reload once so users see fresh code.
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+    }).catch(() => { /* ignore */ });
   });
 }
