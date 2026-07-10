@@ -225,6 +225,20 @@ export default function Grades() {
         </div>
       </div>
 
+      {selSection && selSubject && (
+        <Card className="mb-4 border-primary/20 bg-primary/5" data-testid="grades-context-card">
+          <CardContent className="p-4 flex flex-wrap items-center gap-4 text-sm">
+            <div><span className="text-muted-foreground">الصف:</span> <span className="font-semibold">{sections.find((s) => s.id === selSection)?.grade_level || "—"}</span></div>
+            <div className="opacity-30">|</div>
+            <div><span className="text-muted-foreground">الشعبة:</span> <span className="font-semibold">{sections.find((s) => s.id === selSection)?.name}</span></div>
+            <div className="opacity-30">|</div>
+            <div><span className="text-muted-foreground">المادة:</span> <span className="font-semibold">{subjects.find((s) => s.id === selSubject)?.name}</span></div>
+            <div className="opacity-30">|</div>
+            <div><span className="text-muted-foreground">الدرجة القصوى:</span> <span className="font-semibold tabular-nums">{maxScore}</span></div>
+          </CardContent>
+        </Card>
+      )}
+
       {(dateFrom || dateTo) && (
         <Alert className="mb-4" data-testid="date-filter-banner">
           <AlertDescription className="text-sm">

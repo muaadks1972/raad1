@@ -25,6 +25,8 @@ export default function Students() {
   const [importSection, setImportSection] = useState("");
   const fileRef = useRef(null);
 
+  const GRADE_LEVELS = ["الأول متوسط", "الثاني متوسط", "الثالث متوسط"];
+
   const load = async () => {
     try {
       const [st, sec] = await Promise.all([
@@ -80,8 +82,7 @@ export default function Students() {
         description="إدارة الطلبة، نقلهم بين الشعب، واستيراد قوائم من Excel"
         action={
           <div className="flex flex-wrap gap-2">
-            {isAdmin && (
-              <Dialog open={importOpen} onOpenChange={setImportOpen}>
+            <Dialog open={importOpen} onOpenChange={setImportOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" data-testid="import-excel-button"><Upload className="h-4 w-4 me-2" />استيراد Excel</Button>
                 </DialogTrigger>
@@ -109,7 +110,6 @@ export default function Students() {
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
-            )}
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
                 <Button onClick={openNew} data-testid="add-student-button"><Plus className="h-4 w-4 me-2" />طالب جديد</Button>
@@ -120,7 +120,14 @@ export default function Students() {
                   <div><Label>الاسم</Label><Input data-testid="student-name-input" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
                   <div className="grid grid-cols-2 gap-3">
                     <div><Label>رقم الطالب</Label><Input data-testid="student-number-input" value={form.student_number} onChange={(e) => setForm({ ...form, student_number: e.target.value })} /></div>
-                    <div><Label>المرحلة</Label><Input data-testid="student-grade-level-input" value={form.grade_level} onChange={(e) => setForm({ ...form, grade_level: e.target.value })} placeholder="مثال: الأول متوسط" /></div>
+                    <div><Label>المرحلة</Label>
+                      <Select value={form.grade_level} onValueChange={(v) => setForm({ ...form, grade_level: v })}>
+                        <SelectTrigger data-testid="student-grade-level-input"><SelectValue placeholder="اختر المرحلة" /></SelectTrigger>
+                        <SelectContent>
+                          {GRADE_LEVELS.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                   <div>
                     <Label>الشعبة</Label>

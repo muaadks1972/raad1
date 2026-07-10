@@ -441,7 +441,7 @@ async def delete_student(student_id: str, admin: dict = Depends(require_admin)):
 async def import_students_excel(
     file: UploadFile = File(...),
     section_id: Optional[str] = Form(None),
-    admin: dict = Depends(require_admin),
+    user: dict = Depends(current_user),
 ):
     """Import students from Excel.
 
@@ -525,6 +525,11 @@ async def list_grades(
 async def create_grade(body: GradeIn, user: dict = Depends(current_user)):
     if body.grade_type not in ("daily", "monthly", "exam", "category"):
         raise HTTPException(status_code=400, detail="نوع درجة غير معروف")
+    # Only the subject's teacher (or admin) can enter grades for that subject
+    if user.get("role") == "teacher":
+        teacher = await db.users.find_one({"id": user["id"]})
+        if body.subject_id not in (teacher.get("subject_ids") or []):
+            raise HTTPException(status_code=403, detail="لست مدرس هذه المادة")
     doc = {
         "id": new_id(),
         "student_id": body.student_id,
@@ -544,17 +549,29 @@ async def create_grade(body: GradeIn, user: dict = Depends(current_user)):
 
 @api.patch("/grades/{grade_id}")
 async def update_grade(grade_id: str, body: GradeUpdate, user: dict = Depends(current_user)):
+    grade = await db.grades.find_one({"id": grade_id})
+    if not grade:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    if user.get("role") == "teacher":
+        teacher = await db.users.find_one({"id": user["id"]})
+        if grade.get("subject_id") not in (teacher.get("subject_ids") or []):
+            raise HTTPException(status_code=403, detail="لست مدرس هذه المادة")
     updates = {k: v for k, v in body.model_dump().items() if v is not None}
     if updates:
         await db.grades.update_one({"id": grade_id}, {"$set": updates})
     doc = await db.grades.find_one({"id": grade_id})
-    if not doc:
-        raise HTTPException(status_code=404, detail="غير موجود")
     return clean(doc)
 
 
 @api.delete("/grades/{grade_id}")
 async def delete_grade(grade_id: str, user: dict = Depends(current_user)):
+    grade = await db.grades.find_one({"id": grade_id})
+    if not grade:
+        return {"ok": True}
+    if user.get("role") == "teacher":
+        teacher = await db.users.find_one({"id": user["id"]})
+        if grade.get("subject_id") not in (teacher.get("subject_ids") or []):
+            raise HTTPException(status_code=403, detail="لست مدرس هذه المادة")
     await db.grades.delete_one({"id": grade_id})
     return {"ok": True}
 

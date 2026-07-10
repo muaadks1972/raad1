@@ -22,6 +22,7 @@ const COLUMN_DEFS = [
   { id: "student_name", label: "اسم الطالب" },
   { id: "student_number", label: "رقم الطالب" },
   { id: "section", label: "الشعبة" },
+  { id: "grade_level", label: "الصف" },
   { id: "subject", label: "المادة" },
   { id: "teacher", label: "المدرس" },
   { id: "grade_type", label: "نوع الدرجة" },
@@ -31,6 +32,8 @@ const COLUMN_DEFS = [
   { id: "created_at", label: "تاريخ الإدخال" },
 ];
 
+const GRADE_LEVELS_OPT = ["الأول متوسط", "الثاني متوسط", "الثالث متوسط"];
+
 const GRADE_TYPE_LABEL = { daily: "يومي", monthly: "شهري", exam: "امتحان" };
 
 export default function CustomReport() {
@@ -39,9 +42,9 @@ export default function CustomReport() {
   const [teachers, setTeachers] = useState([]);
   const [students, setStudents] = useState([]);
   const [sel, setSel] = useState({
-    section_ids: [], subject_ids: [], grade_types: [], teacher_ids: [],
+    section_ids: [], subject_ids: [], grade_types: [], teacher_ids: [], grade_levels: [],
     date_from: "", date_to: "",
-    columns: ["student_name", "section", "subject", "grade_type", "score", "exam_date"],
+    columns: ["student_name", "section", "grade_level", "subject", "grade_type", "score", "exam_date"],
   });
   const [rows, setRows] = useState([]);
 
@@ -92,6 +95,7 @@ export default function CustomReport() {
       student_name: st?.full_name || "—",
       student_number: st?.student_number || "",
       section: sc?.name || "",
+      grade_level: st?.grade_level || sc?.grade_level || "",
       subject: sb?.name || "",
       teacher: tc?.full_name || "",
       grade_type: typeLabel,
@@ -101,7 +105,7 @@ export default function CustomReport() {
       created_at: g.created_at?.slice(0, 10),
       _sb: sb,
     };
-  }), [rows, students, subjects, sections, teachers, gradeSeq]);
+  }).filter((r) => sel.grade_levels.length === 0 || sel.grade_levels.includes(r.grade_level)), [rows, students, subjects, sections, teachers, gradeSeq, sel.grade_levels]);
 
   const activeCols = COLUMN_DEFS.filter((c) => sel.columns.includes(c.id));
   const headers = activeCols.map((c) => c.label);
@@ -146,6 +150,16 @@ export default function CustomReport() {
                 <label key={g.id} className="flex items-center gap-2 text-sm cursor-pointer" data-testid={`cr-type-${g.id}`}>
                   <Checkbox checked={sel.grade_types.includes(g.id)} onCheckedChange={() => toggle("grade_types", g.id)} />
                   {g.label}
+                </label>
+              ))}
+            </div>
+          </div>
+          <div><Label className="mb-2 block">المرحلة (الصف)</Label>
+            <div className="flex flex-wrap gap-3">
+              {GRADE_LEVELS_OPT.map((g) => (
+                <label key={g} className="flex items-center gap-2 text-sm cursor-pointer" data-testid={`cr-level-${g}`}>
+                  <Checkbox checked={sel.grade_levels.includes(g)} onCheckedChange={() => toggle("grade_levels", g)} />
+                  {g}
                 </label>
               ))}
             </div>
