@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 const nav = [
-  { to: "/", label: "لوحة الأداء", icon: LayoutDashboard, roles: ["admin", "teacher"], testid: "nav-dashboard" },
+  { to: "/dashboard", label: "لوحة الأداء", icon: LayoutDashboard, roles: ["admin", "teacher"], testid: "nav-dashboard" },
   { to: "/teachers", label: "المدرسين", icon: Users, roles: ["admin"], testid: "nav-teachers" },
   { to: "/subjects", label: "المواد", icon: BookOpen, roles: ["admin"], testid: "nav-subjects" },
   { to: "/sections", label: "الشعب", icon: UsersRound, roles: ["admin"], testid: "nav-sections" },

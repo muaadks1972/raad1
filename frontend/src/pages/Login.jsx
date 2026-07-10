@@ -15,7 +15,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  if (user && user !== false) return <Navigate to="/" replace />;
+  if (user && user !== false) return <Navigate to="/dashboard" replace />;
 
   const submit = async (e) => {
     e.preventDefault();

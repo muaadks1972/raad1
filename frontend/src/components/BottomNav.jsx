@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { LayoutDashboard, ClipboardList, Zap, CalendarClock, Menu } from "lucide-react";
 
 const primaryItems = [
-  { to: "/", label: "الرئيسية", icon: LayoutDashboard, testid: "bn-dashboard" },
+  { to: "/dashboard", label: "الرئيسية", icon: LayoutDashboard, testid: "bn-dashboard" },
   { to: "/grades", label: "الدرجات", icon: ClipboardList, testid: "bn-grades" },
   { to: "/quick-entry", label: "إدخال سريع", icon: Zap, testid: "bn-quick-entry" },
   { to: "/schedule", label: "الجدول", icon: CalendarClock, testid: "bn-schedule" },

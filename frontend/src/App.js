@@ -27,6 +27,7 @@ import QuickEntry from "@/pages/QuickEntry";
 import Settings from "@/pages/Settings";
 import Snapshots from "@/pages/Snapshots";
 import Chat from "@/pages/Chat";
+import Landing from "@/pages/Landing";
 import InstallPrompt from "@/components/InstallPrompt";
 import "@/App.css";
 
@@ -42,6 +43,7 @@ function App() {
         <AuthProvider>
           <BrowserRouter>
             <Routes>
+            <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
             <Route
               element={
@@ -50,7 +52,7 @@ function App() {
                 </ProtectedRoute>
               }
             >
-              <Route path="/" element={<Dashboard />} />
+              <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/teachers" element={<ProtectedRoute requireAdmin><Teachers /></ProtectedRoute>} />
               <Route path="/subjects" element={<ProtectedRoute requireAdmin><Subjects /></ProtectedRoute>} />
               <Route path="/sections" element={<ProtectedRoute requireAdmin><Sections /></ProtectedRoute>} />

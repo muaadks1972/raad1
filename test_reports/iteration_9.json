@@ -1,0 +1,51 @@
+{
+  "summary": "Iteration-9 frontend-only verification of the new public Landing page + rewired /dashboard route. All 13 requested behaviors PASS on live preview URL. Landing renders correctly at / (public + logged-in), 10 feature cards + 3 screenshot cards present, WhatsApp anchors correct (href=https://wa.me/9647711605595?text=..., target=_blank, rel='noopener noreferrer'), Admin/Admin123 login lands on /dashboard, sidebar nav-dashboard + BottomNav bn-dashboard both point to /dashboard, iteration-5/6/7 P0 testids (sidebar-school-settings-btn, desktop-top-bar, top-clock, mobile-school-settings-btn) still intact. Admin-only /teachers route unaffected. RTL layout verified on desktop (1440x900) and mobile (390x844).",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "tests_executed": [
+    { "test": "Public GET / renders Landing (landing-page testid, dir=rtl)", "result": "PASS", "evidence": "landing-page=True, dir='rtl'" },
+    { "test": "TopBar shows landing-login-btn (public) — NOT landing-go-dashboard-btn", "result": "PASS", "evidence": "landing-login-btn=True, landing-go-dashboard-btn=False" },
+    { "test": "Hero: hero-login-btn + hero-whatsapp-btn visible", "result": "PASS", "evidence": "both present" },
+    { "test": "Hero WhatsApp anchor href/target/rel", "result": "PASS", "evidence": "href='https://wa.me/9647711605595?text=%D8%A7...' (digits only, no +), target='_blank', rel='noopener noreferrer'" },
+    { "test": "CTA WhatsApp anchor target/rel", "result": "PASS", "evidence": "target='_blank', rel='noopener noreferrer', same wa.me URL" },
+    { "test": "10 feature-card-<i> cards render", "result": "PASS", "evidence": "count=10" },
+    { "test": "features-heading text = 'كل ما تحتاجه إدارة مدرستك'", "result": "PASS", "evidence": "text matches exactly" },
+    { "test": "3 screenshot-card-<i> cards render", "result": "PASS", "evidence": "count=3" },
+    { "test": "cta-login-btn + cta-whatsapp-btn visible", "result": "PASS", "evidence": "both present" },
+    { "test": "cta-login-btn click → /login", "result": "PASS", "evidence": "URL=/login after click" },
+    { "test": "hero-login-btn click → /login", "result": "PASS", "evidence": "URL=/login after click" },
+    { "test": "Admin/Admin123 login → /dashboard (not /)", "result": "PASS", "evidence": "URL after submit = /dashboard, app-layout rendered (Landing not shown). Note: Works despite Login.jsx line 27 having navigate('/') — the guard on line 18 (`if (user) return <Navigate to='/dashboard' replace />`) catches the re-render and forces /dashboard." },
+    { "test": "On /dashboard: top-clock + nav-dashboard visible; nav-dashboard href=/dashboard", "result": "PASS", "evidence": "top-clock=True, nav-dashboard=True, href='/dashboard'" },
+    { "test": "Click nav-dashboard stays on /dashboard", "result": "PASS", "evidence": "URL=/dashboard after click" },
+    { "test": "Visit / while logged in — Landing renders (no auto-redirect)", "result": "PASS", "evidence": "URL=/, landing-page=True, landing-login-btn=False, landing-go-dashboard-btn=True (as intended per E1's spec)" },
+    { "test": "Click landing-go-dashboard-btn → /dashboard", "result": "PASS", "evidence": "URL=/dashboard after click" },
+    { "test": "/teachers as admin — no redirect to Landing", "result": "PASS", "evidence": "URL=/teachers, page renders normally" },
+    { "test": "Iteration-5/6/7 testids preserved (sidebar-school-settings-btn, desktop-top-bar)", "result": "PASS", "evidence": "both present in logged-in Layout" },
+    { "test": "[Mobile 390x844] bn-dashboard href=/dashboard, click stays on /dashboard", "result": "PASS", "evidence": "href='/dashboard', URL unchanged after click" }
+  ],
+  "console_notes": [
+    "401 responses on public / and /login are expected — AuthProvider probes /api/auth/me + /api/settings before login (not a regression).",
+    "No 4xx/5xx errors after login. Landing loads clean with no unsplash requests (deployed asset removal from iteration-8 still holds)."
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "MINOR (code-hygiene, non-blocking): /app/frontend/src/pages/Login.jsx line 27 has `navigate('/')` instead of `navigate('/dashboard')`. Functionally OK because the guard on line 18 (`if (user && user !== false) return <Navigate to='/dashboard' replace />`) intercepts the re-render and forces /dashboard, but there's a potential brief render-flicker through Landing. Recommend changing to `navigate('/dashboard', { replace: true })` for clarity and to match E1's stated intent."
+  ],
+  "critical_code_review_comments": [
+    "Login.jsx: `navigate('/')` on successful login is misleading — relies on side-effect of Login.jsx's own Navigate guard to correct itself. Prefer explicit `navigate('/dashboard', { replace: true })`.",
+    "Landing.jsx: unused `navigate` import (line 2) — the useEffect that referenced it is dead-code (only comments left after auto-redirect was disabled). Cosmetic cleanup.",
+    "Landing.jsx: the string '+9647711605595' is stripped to digits via replace(/[^0-9]/g, '') at render time — could be pre-computed as a constant to avoid confusion."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "N/A (frontend-only)", "frontend": "100% (19/19 checks passed)" },
+  "test_credentials": "Admin / Admin123 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Landing page + /dashboard rewire fully validated on live preview. WhatsApp anchors, RTL, all testids, admin route guards, mobile BottomNav all verified. If Login.jsx line 27 is tidied to navigate('/dashboard'), no retest needed (behavior already correct). All prior iteration testids (top-clock, sidebar-school-settings-btn, mobile-school-settings-btn, desktop-top-bar) remain intact.",
+  "rca of the issue": "N/A — all behaviors match E1's spec. One code-hygiene note (Login.jsx line 27) documented as minor action item."
+}
