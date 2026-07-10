@@ -1058,16 +1058,21 @@ async def import_sections_excel(file: UploadFile = File(...), admin: dict = Depe
 
 @api.post("/import/teachers")
 async def import_teachers_excel(file: UploadFile = File(...), admin: dict = Depends(require_admin)):
-    """Excel columns: full_name (A), username (B), password (C), subject_names (D — pipe-separated)."""
+    """Excel columns: full_name (A), username (B), password (C), subject_names (D — pipe-separated),
+    section_names (E — pipe-separated, optional). Teachers get linked to matching sections automatically.
+    """
     rows = _parse_excel_rows(await file.read())
     subjects = await db.subjects.find().to_list(500)
     subj_by_name = {s["name"]: s["id"] for s in subjects}
-    imported, skipped = 0, 0
+    sections = await db.sections.find().to_list(500)
+    sec_by_name = {s["name"]: s["id"] for s in sections}
+    imported, skipped, unmatched_subjects, unmatched_sections = 0, 0, set(), set()
     for row in rows:
         full_name = row[0]
         username = row[1] if len(row) > 1 else ""
         password = row[2] if len(row) > 2 else "123456"
         subj_field = row[3] if len(row) > 3 else ""
+        sec_field = row[4] if len(row) > 4 else ""
         if not full_name or full_name in ("الاسم", "الاسم الكامل", "Name", "Full Name"):
             continue
         if not username:
@@ -1076,9 +1081,20 @@ async def import_teachers_excel(file: UploadFile = File(...), admin: dict = Depe
         if await db.users.find_one({"username": username}):
             skipped += 1
             continue
-        subject_ids = [subj_by_name[s.strip()] for s in subj_field.split("|") if s.strip() and s.strip() in subj_by_name]
+        # Resolve subject ids
+        subject_ids = []
+        for s in subj_field.split("|"):
+            s = s.strip()
+            if not s:
+                continue
+            if s in subj_by_name:
+                subject_ids.append(subj_by_name[s])
+            else:
+                unmatched_subjects.add(s)
+        # Create teacher
+        tid = new_id()
         await db.users.insert_one({
-            "id": new_id(),
+            "id": tid,
             "username": username,
             "password_hash": hash_password(password),
             "full_name": full_name,
@@ -1086,8 +1102,22 @@ async def import_teachers_excel(file: UploadFile = File(...), admin: dict = Depe
             "subject_ids": subject_ids,
             "created_at": now_iso(),
         })
+        # Link to sections (add tid to teacher_ids of each matched section)
+        for s in sec_field.split("|"):
+            s = s.strip()
+            if not s:
+                continue
+            if s in sec_by_name:
+                await db.sections.update_one({"id": sec_by_name[s]}, {"$addToSet": {"teacher_ids": tid}})
+            else:
+                unmatched_sections.add(s)
         imported += 1
-    return {"imported": imported, "skipped": skipped}
+    return {
+        "imported": imported,
+        "skipped": skipped,
+        "unmatched_subjects": sorted(unmatched_subjects),
+        "unmatched_sections": sorted(unmatched_sections),
+    }
 
 
 # ------------------------------------------------------------------ SETTINGS
