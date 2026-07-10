@@ -21,10 +21,11 @@ const GRADE_TYPES = [
 const COLUMN_DEFS = [
   { id: "student_name", label: "اسم الطالب" },
   { id: "student_number", label: "رقم الطالب" },
+  { id: "grade_level", label: "المرحلة" },
   { id: "section", label: "الشعبة" },
-  { id: "grade_level", label: "الصف" },
   { id: "subject", label: "المادة" },
   { id: "teacher", label: "المدرس" },
+  { id: "category", label: "تصنيف الامتحان" },
   { id: "grade_type", label: "نوع الدرجة" },
   { id: "score", label: "الدرجة" },
   { id: "exam_date", label: "التاريخ" },
@@ -44,9 +45,10 @@ export default function CustomReport() {
   const [sel, setSel] = useState({
     section_ids: [], subject_ids: [], grade_types: [], teacher_ids: [], grade_levels: [],
     date_from: "", date_to: "",
-    columns: ["student_name", "section", "grade_level", "subject", "grade_type", "score", "exam_date"],
+    columns: ["student_name", "grade_level", "section", "subject", "category", "score", "exam_date"],
   });
   const [rows, setRows] = useState([]);
+  const [categoriesData, setCategoriesData] = useState([]);
 
   useEffect(() => {
     (async () => {
@@ -63,6 +65,7 @@ export default function CustomReport() {
     try {
       const { data } = await api.post("/reports/custom", sel);
       setRows(data.grades);
+      setCategoriesData(data.categories || []);
       toast.success(`تم جلب ${data.count} سجل`);
     } catch (e) { toast.error(apiError(e)); }
   };
@@ -87,6 +90,7 @@ export default function CustomReport() {
     const sb = subjects.find((x) => x.id === g.subject_id);
     const sc = sections.find((x) => x.id === g.section_id);
     const tc = teachers.find((x) => x.id === g.teacher_id);
+    const cat = categoriesData.find((c) => c.id === g.category_id);
     const key = `${g.student_id}::${g.subject_id}::${g.grade_type}`;
     const typeLabel = (gradeSeq.count[key] || 1) > 1
       ? `${GRADE_TYPE_LABEL[g.grade_type] || g.grade_type} ${gradeSeq.seq[g.id]}`
@@ -98,6 +102,7 @@ export default function CustomReport() {
       grade_level: st?.grade_level || sc?.grade_level || "",
       subject: sb?.name || "",
       teacher: tc?.full_name || "",
+      category: cat ? `${cat.name}${cat.weight ? ` (${cat.weight}%)` : ""}` : (typeLabel || "—"),
       grade_type: typeLabel,
       score: g.score,
       exam_date: g.exam_date,
@@ -105,7 +110,7 @@ export default function CustomReport() {
       created_at: g.created_at?.slice(0, 10),
       _sb: sb,
     };
-  }).filter((r) => sel.grade_levels.length === 0 || sel.grade_levels.includes(r.grade_level)), [rows, students, subjects, sections, teachers, gradeSeq, sel.grade_levels]);
+  }).filter((r) => sel.grade_levels.length === 0 || sel.grade_levels.includes(r.grade_level)), [rows, students, subjects, sections, teachers, categoriesData, gradeSeq, sel.grade_levels]);
 
   const activeCols = COLUMN_DEFS.filter((c) => sel.columns.includes(c.id));
   const headers = activeCols.map((c) => c.label);

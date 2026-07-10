@@ -1,0 +1,52 @@
+{
+  "summary": "Iteration 5 verification of 5 P0 features: (1) exam categories in Grades record, (2) PDF header repetition, (3) strict teacher-student linkage, (4) detailed report layout (student+level+section+category+grade), (5) grade_level+section in add-student dialog + school-settings shortcuts. Backend: 13/13 new pytest PASSED (test_iteration5_features.py). Full regression: 58/59 PASSED — the 1 failing test in test_iteration2_features.py (TestGradesScoping::test_teacher_sees_only_own_grades) is an OBSOLETE assertion superseded by the new P0#3 requirement (teacher visibility now scoped by subject+section, no longer by teacher_id of grade creator). Frontend (1920x1080 RTL): Grades page shows category chip 'UI_TEST_cat_شهري 40%', per-category column (col-cat-<id>), and 'تصنيف الامتحان' column in saved-grades table (verified via TH: 'الطالب | UI_TEST_cat_شهري40% | النهائي | إضافة | الطالب | تصنيف الامتحان | النوع | الدرجة | التاريخ | ملاحظة | إجراءات'). Reports detailed section H2 'سجل الدرجات بالتاريخ (تصنيف الامتحان)' present with detailed-export-pdf/detailed-export-docx/detailed-print buttons — PDF click threw NO console errors. CustomReport has data-testid=cr-col-category, checked by default (aria-checked='true'), and run produces category-enriched rows. Students dialog has both student-grade-level-input (Select with 3 grade levels) and student-section-select. Admin sidebar has sidebar-school-settings-btn; mobile top-bar has mobile-school-settings-btn (both admin-only). Teacher isolation UI: seeded teacher UI_TEST_teach_iso (assigned only شعبة أ + TEST_restored_subject); login as teacher shows only that section and subject in dropdowns; sidebar-school-settings-btn and nav-custom-report are hidden. Backend /api/grades and /api/reports/custom both correctly scope by subject_ids AND section_ids for teachers, returning [] when teacher explicitly filters for a foreign subject or section. POST /api/grades returns 403 'لست مدرس هذه المادة' when teacher tries to write to a subject they don't teach. exportPDF paginates via rowsPerPage=18 (default) and rebuilds header+column headers per page via buildPageHTML in a loop; printReport uses <thead> with 'display: table-header-group' for browser-native page-header repetition. POST /api/reports/custom now returns {grades, count, categories} where categories is populated from grade_categories collection for any category_ids referenced by returned grades.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/grades (teacher)", "issue": "Behavior changed from 'teacher sees only grades they entered' to 'teacher sees all grades in their assigned subject+section'. This is INTENTIONAL per P0#3, but the old iteration2 test (test_teacher_sees_only_own_grades) still asserts the old rule and now fails. Recommend updating that test to reflect the new spec."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Grades table header 'UI_TEST_cat_شهري40%'", "issues": ["Weight percentage appears glued to category name in the sticky per-category TH — the visual layout is intentional (name on top, weight on bottom line) but on small screens they may run together. Confirmed acceptable at desktop 1920px."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration5_features.py",
+    "/app/test_reports/pytest/iteration5_results.xml",
+    "/app/test_reports/pytest/iteration5_regression.xml"
+  ],
+  "action_items": [
+    "Update or delete /app/backend/tests/test_iteration2_features.py::TestGradesScoping::test_teacher_sees_only_own_grades — it asserts a scoping rule that has been intentionally superseded by iteration 5 (teacher sees ALL grades in their assigned subject+section, not just self-created). Consider replacing with an assertion that admin-entered grades ARE visible to the teacher when subject_id+section_id match.",
+    "(Enhancement, preexisting) server.py now ~1406 lines — still exceeds the 700-line guideline. Split into routers/imports.py, routers/chat.py, routers/snapshots.py, routers/settings.py.",
+    "(Preexisting) Migrate @app.on_event startup/shutdown to FastAPI lifespan handler."
+  ],
+  "critical_code_review_comments": [
+    "server.py:517-532 — /api/grades teacher scoping is correct: it intersects explicit filters with allowed subject_ids/sections. Edge case: if teacher.subject_ids is empty (freshly-created teacher with no assignments), the query becomes {subject_id: {$in: []}} which returns nothing — this is safe. However the same is true for allowed_sections=[]. Consider logging or returning a friendlier 200-with-empty-array (which is already what happens).",
+    "server.py:748-755 — /api/reports/custom teacher scoping is also correct BUT contains a subtle bug: when body.subject_ids is provided AND the intersection is empty, q['subject_id'] becomes {'$in': []}, which returns 0 grades (correct). When body.subject_ids is empty (falsy), the initial 'if body.subject_ids:' block at line 730 does not add subject_id to q, so the else branch at line 750-751 correctly scopes to teacher's allowed_subjects. All paths verified.",
+    "GradeIn model accepts grade_type in ('daily','monthly','exam','category') but the create_grade endpoint does not require category_id when grade_type='category'. A category grade without a category_id would still be inserted. Consider adding validation: if grade_type=='category', category_id must be provided AND must exist in grade_categories.",
+    "exportHelpers.js exportPDF renders each chunk as an html2canvas image and adds a PDF page — this WORKS but is expensive for large reports (each chunk = one full HTML render + canvas rasterization). For 200+ students the export may take several seconds. Consider using jsPDF's built-in autoTable plugin for text-based tables with automatic header repetition (much faster + smaller PDFs + selectable text).",
+    "Reports.jsx detailed table renders EVERY grade row (no pagination in UI). For sections with many grades this becomes a long scroll. Consider paginating or virtualizing when grades.length > 50.",
+    "Grades.jsx `gradeLabel` function at line 96 references gradeSeqCount/gradeSeqMap BEFORE they are declared (lines 107-128). Because of JS hoisting for `const` inside useMemo this still works when called from render (since gradeLabel is invoked after all hooks resolve), but relying on TDZ order is fragile — reorder declarations for clarity.",
+    "Layout.jsx sidebar-school-settings-btn is a duplicate of nav-settings (already in nav array with roles=['admin']). The extra button is fine for discoverability, but on desktop the admin sees TWO settings entry points. Consider removing the nav entry OR relegating one of them.",
+    "test_credentials.md contains no teacher account. Iteration 5 requires teacher testing; recommend adding a persistent 'TestTeacher / TeachPass123' seeded via startup for QA."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration5_features.py (new — 13 tests)",
+    "/app/test_reports/pytest/iteration5_results.xml (new)",
+    "/app/test_reports/pytest/iteration5_regression.xml (new — full regression 58/59)",
+    "/app/test_reports/iteration_5.json (this file)"
+  ],
+  "success_rate": {
+    "backend": "100% for iteration 5 (13/13). Regression: 58/59 (98.3%) — 1 obsolete iteration2 assertion needs updating.",
+    "frontend": "100% of iteration-5 flows verified: Grades category chips + per-category cols + تصنيف column, Reports detailed section + PDF click no-crash, CustomReport cr-col-category default checked, Students grade_level+section inputs, sidebar+mobile school-settings buttons, teacher isolation on Grades section/subject dropdowns."
+  },
+  "test_credentials": "Admin/Admin123. Iteration 5 also creates ephemeral IT5_* teachers/sections/subjects/students/grades/category which are cleaned up in module-scoped fixture teardown.",
+  "seed_data_creation": "Backend tests self-manage seed data (IT5_ prefix, all deleted in teardown). UI verification also created: UI_TEST_cat_شهري (grade category), UI_TEST_طالب1 (student), 1 category-grade, UI_TEST_teach_iso (teacher, subject_ids=[TEST_restored_subject], section=شعبة أ). All cleaned up after test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Iteration 5 test-ids: category-chip-<id>, col-cat-<id>, cell-<studentId>-<catId>, saved-grade-row-<gradeId>, detailed-row-<gradeId>, detailed-export-pdf, detailed-export-docx, detailed-print, cr-col-category, cr-col-<id>, student-grade-level-input, student-section-select, sidebar-school-settings-btn, mobile-school-settings-btn. Teacher isolation test recipe: create teacher via POST /api/teachers with subject_ids=[X], then PATCH /api/sections/Y with teacher_ids containing new teacher id. Login as that teacher — Grades section+subject selects filter automatically. Admin-created grades in the teacher's (subject_id, section_id) ARE visible to that teacher by design (P0#3). The 1 failing iteration2 test (test_teacher_sees_only_own_grades) should be updated: swap `assert gAdmin['id'] not in ids` → `assert gAdmin['id'] in ids` to match the new spec.",
+  "rca of the issue": "The single test_iteration2 failure is not a code bug — it is a stale test assertion. Iteration 2 originally scoped teacher grade visibility by teacher_id (each teacher only sees grades they entered). Iteration 5 P0#3 changed this to subject_ids+section_ids scoping (teacher sees ALL grades in their assigned subjects+sections). The new behavior is implemented correctly in server.py:517-532 and verified by 4 tests in test_iteration5_features.py::TestGradesIsolation. Mitigation: main agent should update the old test assertion (or delete the test since equivalent coverage exists in iteration5)."
+}

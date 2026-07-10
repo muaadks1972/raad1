@@ -44,6 +44,7 @@ export function SettingsProvider({ children }) {
       setSettings(data);
       applyColor(data.primary_color);
       if (data.school_name) document.title = `${data.school_name} — سجل الدرجات`;
+      try { localStorage.setItem("school-settings", JSON.stringify(data)); } catch { /* ignore */ }
     } catch {
       /* not logged in yet or endpoint failure — silently ignore */
     }

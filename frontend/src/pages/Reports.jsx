@@ -36,6 +36,7 @@ export default function Reports() {
   const [students, setStudents] = useState([]);
   const [grades, setGrades] = useState([]);
   const [formulas, setFormulas] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [selSection, setSelSection] = useState("");
   const [selSubject, setSelSubject] = useState("");
 
@@ -60,6 +61,13 @@ export default function Reports() {
     api.get("/grades", { params }).then((r) => setGrades(r.data));
   }, [selSection, selSubject]);
 
+  useEffect(() => {
+    if (!selSubject || selSubject === "all") { setCategories([]); return; }
+    api.get("/grade-categories", { params: { subject_id: selSubject } })
+      .then((r) => setCategories(r.data))
+      .catch(() => setCategories([]));
+  }, [selSubject]);
+
   const subject = subjects.find((s) => s.id === selSubject);
   const formula = formulas.find((f) => f.subject_id === selSubject);
   const thresholds = formula?.thresholds || subject?.color_thresholds;
@@ -79,12 +87,22 @@ export default function Reports() {
 
   const section = sections.find((s) => s.id === selSection);
   const title = `تقرير ${section?.name || ""}${selSubject && selSubject !== "all" ? ` - ${subject?.name || ""}` : ""}`;
+  const contextLines = [
+    section?.grade_level ? `الصف: ${section.grade_level}` : null,
+    section?.name ? `الشعبة: ${section.name}` : null,
+    subject?.name && selSubject !== "all" ? `المادة: ${subject.name}` : null,
+    `تاريخ الطباعة: ${new Date().toLocaleDateString("ar-EG")}`,
+  ].filter(Boolean);
 
   const { seq: gradeSeq, count: gradeCount } = useGradeSeq(grades);
   const gradeLabel = (g) => {
+    if (g.category_id) {
+      const cat = categories.find((c) => c.id === g.category_id);
+      if (cat) return cat.name;
+    }
     const key = `${g.student_id}::${g.subject_id}::${g.grade_type}`;
-    if ((gradeCount[key] || 1) <= 1) return GRADE_TYPE_LABEL[g.grade_type];
-    return `${GRADE_TYPE_LABEL[g.grade_type]} ${gradeSeq[g.id]}`;
+    if ((gradeCount[key] || 1) <= 1) return GRADE_TYPE_LABEL[g.grade_type] || g.grade_type;
+    return `${GRADE_TYPE_LABEL[g.grade_type] || g.grade_type} ${gradeSeq[g.id]}`;
   };
 
   const headers = ["الطالب", "الرقم", "الشعبة", "المرحلة", "متوسط يومي", "متوسط شهري", "متوسط امتحان", "النهائي"];
@@ -92,6 +110,24 @@ export default function Reports() {
     const sec = sections.find((x) => x.id === r.student.section_id);
     return [r.student.full_name, r.student.student_number || "", sec?.name || "", r.student.grade_level || sec?.grade_level || "", r.daily.toFixed(1), r.monthly.toFixed(1), r.exam.toFixed(1), r.final.toFixed(2)];
   });
+
+  // Detailed report per user request: Student + Grade Level + Section + Category + Grade
+  const detailedHeaders = ["اسم الطالب", "المرحلة", "الشعبة", "المادة", "تصنيف الامتحان", "الدرجة", "التاريخ"];
+  const detailedRows = grades.map((g) => {
+    const st = students.find((s) => s.id === g.student_id);
+    const sec = sections.find((x) => x.id === g.section_id);
+    const sb = subjects.find((x) => x.id === g.subject_id);
+    return [
+      st?.full_name || "—",
+      st?.grade_level || sec?.grade_level || "—",
+      sec?.name || "—",
+      sb?.name || "—",
+      gradeLabel(g),
+      g.score,
+      g.exam_date,
+    ];
+  });
+  const detailedTitle = `سجل درجات ${section?.name || ""}${selSubject && selSubject !== "all" ? ` - ${subject?.name || ""}` : " (كل المواد)"}`;
 
   return (
     <div data-testid="reports-page">
@@ -119,9 +155,9 @@ export default function Reports() {
           </Select>
         </div>
         <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-1">
-          <Button variant="outline" onClick={() => exportPDF(title, headers, exportRows, { gradeColIndexes: [4, 5, 6, 7], thresholds, maxScore })} disabled={!selSection} data-testid="export-pdf-button" className="flex-1 sm:flex-none"><FileText className="h-4 w-4 me-2" />PDF</Button>
-          <Button variant="outline" onClick={() => exportDOCX(title, headers, exportRows, { gradeColIndexes: [4, 5, 6, 7], thresholds, maxScore })} disabled={!selSection} data-testid="export-docx-button" className="flex-1 sm:flex-none"><FileType className="h-4 w-4 me-2" />DOCX</Button>
-          <Button variant="outline" onClick={() => printReport(title, headers, exportRows, { gradeColIndexes: [4, 5, 6, 7], thresholds, maxScore })} disabled={!selSection} data-testid="print-button" className="flex-1 sm:flex-none"><Printer className="h-4 w-4 me-2" />طباعة</Button>
+          <Button variant="outline" onClick={() => exportPDF(title, headers, exportRows, { gradeColIndexes: [4, 5, 6, 7], thresholds, maxScore, contextLines })} disabled={!selSection} data-testid="export-pdf-button" className="flex-1 sm:flex-none"><FileText className="h-4 w-4 me-2" />PDF</Button>
+          <Button variant="outline" onClick={() => exportDOCX(title, headers, exportRows, { gradeColIndexes: [4, 5, 6, 7], thresholds, maxScore, contextLines })} disabled={!selSection} data-testid="export-docx-button" className="flex-1 sm:flex-none"><FileType className="h-4 w-4 me-2" />DOCX</Button>
+          <Button variant="outline" onClick={() => printReport(title, headers, exportRows, { gradeColIndexes: [4, 5, 6, 7], thresholds, maxScore, contextLines })} disabled={!selSection} data-testid="print-button" className="flex-1 sm:flex-none"><Printer className="h-4 w-4 me-2" />طباعة</Button>
         </div>
       </div>
 
@@ -165,15 +201,24 @@ export default function Reports() {
 
       {selSection && grades.length > 0 && (
         <div className="mt-8">
-          <h2 className="font-display text-xl font-semibold mb-3">سجل الدرجات بالتاريخ</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="font-display text-xl font-semibold">سجل الدرجات بالتاريخ (تصنيف الامتحان)</h2>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => exportPDF(detailedTitle, detailedHeaders, detailedRows, { gradeColIndexes: [5], thresholds, maxScore, contextLines })} data-testid="detailed-export-pdf" ><FileText className="h-4 w-4 me-2" />PDF</Button>
+              <Button size="sm" variant="outline" onClick={() => exportDOCX(detailedTitle, detailedHeaders, detailedRows, { gradeColIndexes: [5], thresholds, maxScore, contextLines })} data-testid="detailed-export-docx"><FileType className="h-4 w-4 me-2" />DOCX</Button>
+              <Button size="sm" variant="outline" onClick={() => printReport(detailedTitle, detailedHeaders, detailedRows, { gradeColIndexes: [5], thresholds, maxScore, contextLines })} data-testid="detailed-print"><Printer className="h-4 w-4 me-2" />طباعة</Button>
+            </div>
+          </div>
           <Card>
-            <CardContent className="p-0">
+            <CardContent className="p-0 overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>الطالب</TableHead>
+                    <TableHead>اسم الطالب</TableHead>
+                    <TableHead>المرحلة</TableHead>
+                    <TableHead>الشعبة</TableHead>
                     <TableHead>المادة</TableHead>
-                    <TableHead>النوع</TableHead>
+                    <TableHead>تصنيف الامتحان</TableHead>
                     <TableHead>الدرجة</TableHead>
                     <TableHead>التاريخ</TableHead>
                   </TableRow>
@@ -182,10 +227,13 @@ export default function Reports() {
                   {grades.map((g) => {
                     const st = students.find((s) => s.id === g.student_id);
                     const sb = subjects.find((s) => s.id === g.subject_id);
+                    const sec = sections.find((s) => s.id === g.section_id);
                     return (
-                      <TableRow key={g.id}>
+                      <TableRow key={g.id} data-testid={`detailed-row-${g.id}`}>
                         <TableCell className="font-medium">{st?.full_name || "—"}</TableCell>
-                        <TableCell>{sb?.name}</TableCell>
+                        <TableCell>{st?.grade_level || sec?.grade_level || "—"}</TableCell>
+                        <TableCell>{sec?.name || "—"}</TableCell>
+                        <TableCell>{sb?.name || "—"}</TableCell>
                         <TableCell>{gradeLabel(g)}</TableCell>
                         <TableCell><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(g.score, sb?.color_thresholds, sb?.max_score)}`}>{g.score}</span></TableCell>
                         <TableCell className="tabular-nums">{g.exam_date}</TableCell>

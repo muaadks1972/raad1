@@ -112,6 +112,18 @@ function SidebarContent({ items, user, theme, toggle, logout, navigate, settings
             خروج
           </Button>
         </div>
+        {user?.role === "admin" && (
+          <Button
+            variant="default"
+            size="sm"
+            className="w-full mt-2 justify-center"
+            data-testid="sidebar-school-settings-btn"
+            onClick={() => { navigate("/settings"); onNav && onNav(); }}
+          >
+            <Cog className="h-4 w-4 me-1.5" />
+            إعدادات المدرسة
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -152,9 +164,16 @@ export default function Layout() {
             <SchoolIcon className="h-5 w-5 shrink-0" />
             <span className="truncate">{settings?.school_name || "متوسطة كريمة آل البيت"}</span>
           </div>
-          <Button variant="ghost" size="icon" onClick={toggle} className="text-primary-foreground hover:bg-primary-foreground/10">
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </Button>
+          <div className="flex items-center gap-1">
+            {user?.role === "admin" && (
+              <Button variant="ghost" size="icon" onClick={() => navigate("/settings")} className="text-primary-foreground hover:bg-primary-foreground/10" data-testid="mobile-school-settings-btn" aria-label="إعدادات المدرسة">
+                <Cog className="h-4 w-4" />
+              </Button>
+            )}
+            <Button variant="ghost" size="icon" onClick={toggle} className="text-primary-foreground hover:bg-primary-foreground/10">
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
+          </div>
         </header>
 
         <div className="p-4 sm:p-6 lg:p-10 flex-1 min-w-0 pb-20 lg:pb-6">

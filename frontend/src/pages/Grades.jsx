@@ -227,14 +227,26 @@ export default function Grades() {
 
       {selSection && selSubject && (
         <Card className="mb-4 border-primary/20 bg-primary/5" data-testid="grades-context-card">
-          <CardContent className="p-4 flex flex-wrap items-center gap-4 text-sm">
-            <div><span className="text-muted-foreground">الصف:</span> <span className="font-semibold">{sections.find((s) => s.id === selSection)?.grade_level || "—"}</span></div>
-            <div className="opacity-30">|</div>
-            <div><span className="text-muted-foreground">الشعبة:</span> <span className="font-semibold">{sections.find((s) => s.id === selSection)?.name}</span></div>
-            <div className="opacity-30">|</div>
-            <div><span className="text-muted-foreground">المادة:</span> <span className="font-semibold">{subjects.find((s) => s.id === selSubject)?.name}</span></div>
-            <div className="opacity-30">|</div>
-            <div><span className="text-muted-foreground">الدرجة القصوى:</span> <span className="font-semibold tabular-nums">{maxScore}</span></div>
+          <CardContent className="p-4 space-y-3 text-sm">
+            <div className="flex flex-wrap items-center gap-4">
+              <div><span className="text-muted-foreground">الصف:</span> <span className="font-semibold">{sections.find((s) => s.id === selSection)?.grade_level || "—"}</span></div>
+              <div className="opacity-30">|</div>
+              <div><span className="text-muted-foreground">الشعبة:</span> <span className="font-semibold">{sections.find((s) => s.id === selSection)?.name}</span></div>
+              <div className="opacity-30">|</div>
+              <div><span className="text-muted-foreground">المادة:</span> <span className="font-semibold">{subjects.find((s) => s.id === selSubject)?.name}</span></div>
+              <div className="opacity-30">|</div>
+              <div><span className="text-muted-foreground">الدرجة القصوى:</span> <span className="font-semibold tabular-nums">{maxScore}</span></div>
+            </div>
+            {categories.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-primary/10">
+                <span className="text-muted-foreground text-xs">تصنيفات الامتحان المُعرَّفة:</span>
+                {categories.map((c) => (
+                  <Badge key={c.id} variant="outline" data-testid={`category-chip-${c.id}`} className="border-primary/40 text-primary">
+                    {c.name} · <span className="tabular-nums font-mono ms-1">{c.weight}%</span>
+                  </Badge>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -265,27 +277,45 @@ export default function Grades() {
       )}
 
       <Card>
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-x-auto">
           <Table className="min-w-[640px]">
             <TableHeader>
               <TableRow>
                 <TableHead className="sticky right-0 bg-card z-10 shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.1)] min-w-[140px]">الطالب</TableHead>
-                <TableHead className="text-center">متوسط يومي</TableHead>
-                <TableHead className="text-center">متوسط شهري</TableHead>
-                <TableHead className="text-center">متوسط امتحان</TableHead>
+                {categories.length > 0 ? (
+                  categories.map((c) => (
+                    <TableHead key={c.id} className="text-center" data-testid={`col-cat-${c.id}`}>
+                      <div className="text-xs leading-tight">
+                        <div className="font-semibold truncate max-w-[110px] mx-auto">{c.name}</div>
+                        <div className="text-[10px] text-muted-foreground font-normal">{c.weight}%</div>
+                      </div>
+                    </TableHead>
+                  ))
+                ) : (
+                  <>
+                    <TableHead className="text-center">متوسط يومي</TableHead>
+                    <TableHead className="text-center">متوسط شهري</TableHead>
+                    <TableHead className="text-center">متوسط امتحان</TableHead>
+                  </>
+                )}
                 <TableHead className="text-center">النهائي</TableHead>
                 <TableHead className="text-center">إضافة</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {!selSection || !selSubject ? (
-                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">اختر الشعبة والمادة للبدء</TableCell></TableRow>
+                <TableRow><TableCell colSpan={categories.length > 0 ? categories.length + 3 : 6} className="text-center text-muted-foreground py-8">اختر الشعبة والمادة للبدء</TableCell></TableRow>
               ) : perStudent.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">لا يوجد طلبة في الشعبة</TableCell></TableRow>
+                <TableRow><TableCell colSpan={categories.length > 0 ? categories.length + 3 : 6} className="text-center text-muted-foreground py-8">لا يوجد طلبة في الشعبة</TableCell></TableRow>
               ) : (
                 perStudent.map(({ student, grades }) => {
                   const c = computeFinal(grades, formula?.formula || "(daily+monthly+exam)/3", thresholds, maxScore, categories);
                   const noGrades = grades.length === 0;
+                  const catAvg = (cid) => {
+                    const gs = grades.filter((g) => g.category_id === cid);
+                    if (!gs.length) return null;
+                    return gs.reduce((a, b) => a + b.score, 0) / gs.length;
+                  };
                   return (
                     <TableRow key={student.id} data-testid={`grade-row-${student.id}`} className={noGrades ? "bg-amber-50/50 dark:bg-amber-900/10" : ""}>
                       <TableCell className="sticky right-0 bg-card font-medium shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.1)] min-w-[140px]">
@@ -294,9 +324,26 @@ export default function Grades() {
                           <span className="truncate">{student.full_name}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-center"><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(c.daily, thresholds, maxScore)}`}>{c.daily.toFixed(1)}</span></TableCell>
-                      <TableCell className="text-center"><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(c.monthly, thresholds, maxScore)}`}>{c.monthly.toFixed(1)}</span></TableCell>
-                      <TableCell className="text-center"><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(c.exam, thresholds, maxScore)}`}>{c.exam.toFixed(1)}</span></TableCell>
+                      {categories.length > 0 ? (
+                        categories.map((cat) => {
+                          const avg = catAvg(cat.id);
+                          return (
+                            <TableCell key={cat.id} className="text-center" data-testid={`cell-${student.id}-${cat.id}`}>
+                              {avg === null ? (
+                                <span className="text-muted-foreground">—</span>
+                              ) : (
+                                <span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(avg, thresholds, maxScore)}`}>{avg.toFixed(1)}</span>
+                              )}
+                            </TableCell>
+                          );
+                        })
+                      ) : (
+                        <>
+                          <TableCell className="text-center"><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(c.daily, thresholds, maxScore)}`}>{c.daily.toFixed(1)}</span></TableCell>
+                          <TableCell className="text-center"><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(c.monthly, thresholds, maxScore)}`}>{c.monthly.toFixed(1)}</span></TableCell>
+                          <TableCell className="text-center"><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(c.exam, thresholds, maxScore)}`}>{c.exam.toFixed(1)}</span></TableCell>
+                        </>
+                      )}
                       <TableCell className="text-center"><span className={`inline-block px-3 py-1 rounded-md font-mono font-bold ${gradeColorClass(c.final, thresholds, maxScore)}`}>{c.final.toFixed(2)}</span></TableCell>
                       <TableCell className="text-center"><Button size="sm" variant="outline" onClick={() => openAdd(student.id)} data-testid={`add-grade-${student.id}`}><Plus className="h-4 w-4" /></Button></TableCell>
                     </TableRow>
@@ -317,6 +364,7 @@ export default function Grades() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>الطالب</TableHead>
+                    <TableHead>تصنيف الامتحان</TableHead>
                     <TableHead>النوع</TableHead>
                     <TableHead>الدرجة</TableHead>
                     <TableHead>التاريخ</TableHead>
@@ -327,9 +375,11 @@ export default function Grades() {
                 <TableBody>
                   {grades.map((g) => {
                     const st = students.find((s) => s.id === g.student_id);
+                    const cat = categories.find((c) => c.id === g.category_id);
                     return (
                       <TableRow key={g.id} data-testid={`saved-grade-row-${g.id}`}>
                         <TableCell className="font-medium">{st?.full_name || "—"}</TableCell>
+                        <TableCell>{cat ? <Badge className="bg-primary/10 text-primary hover:bg-primary/15 font-normal">{cat.name} · {cat.weight}%</Badge> : <span className="text-muted-foreground text-xs">—</span>}</TableCell>
                         <TableCell><Badge variant="secondary" className="font-normal">{gradeLabel(g)}</Badge></TableCell>
                         <TableCell><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(g.score, thresholds, maxScore)}`}>{g.score}</span></TableCell>
                         <TableCell className="tabular-nums">{g.exam_date}</TableCell>

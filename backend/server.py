@@ -515,8 +515,21 @@ async def list_grades(
             rng["$lte"] = date_to
         q["exam_date"] = rng
     if user.get("role") == "teacher":
-        # Teachers see only their own grades
-        q["teacher_id"] = user["id"]
+        # Teachers see grades only for their assigned subjects & sections
+        teacher = await db.users.find_one({"id": user["id"]})
+        allowed_subjects = (teacher or {}).get("subject_ids") or []
+        allowed_sections = await _teacher_section_ids(user) or []
+        # If a filter is already applied, intersect it; otherwise scope to allowed
+        if "subject_id" in q:
+            if q["subject_id"] not in allowed_subjects:
+                return []
+        else:
+            q["subject_id"] = {"$in": allowed_subjects}
+        if "section_id" in q:
+            if q["section_id"] not in allowed_sections:
+                return []
+        else:
+            q["section_id"] = {"$in": allowed_sections}
     docs = await db.grades.find(q).sort("exam_date", -1).to_list(5000)
     return clean_list(docs)
 
@@ -728,8 +741,24 @@ async def custom_report(body: CustomReportIn, user: dict = Depends(current_user)
             rng["$lte"] = body.date_to
         q["exam_date"] = rng
 
+    if user.get("role") == "teacher":
+        teacher = await db.users.find_one({"id": user["id"]})
+        allowed_subjects = (teacher or {}).get("subject_ids") or []
+        allowed_sections = await _teacher_section_ids(user) or []
+        if "subject_id" in q:
+            q["subject_id"] = {"$in": [s for s in body.subject_ids if s in allowed_subjects]}
+        else:
+            q["subject_id"] = {"$in": allowed_subjects}
+        if "section_id" in q:
+            q["section_id"] = {"$in": [s for s in body.section_ids if s in allowed_sections]}
+        else:
+            q["section_id"] = {"$in": allowed_sections}
+
     grades = clean_list(await db.grades.find(q).sort("exam_date", -1).to_list(10000))
-    return {"grades": grades, "count": len(grades)}
+    # Attach category info
+    cat_ids = list({g.get("category_id") for g in grades if g.get("category_id")})
+    categories = clean_list(await db.grade_categories.find({"id": {"$in": cat_ids}}).to_list(500)) if cat_ids else []
+    return {"grades": grades, "count": len(grades), "categories": categories}
 
 
 # ------------------------------------------------------------------ BACKUP
