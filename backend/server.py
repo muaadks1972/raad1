@@ -1091,6 +1091,11 @@ async def import_teachers_excel(file: UploadFile = File(...), admin: dict = Depe
 
 
 # ------------------------------------------------------------------ SETTINGS
+import re
+
+_HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
 class SettingsIn(BaseModel):
     school_name: Optional[str] = None
     subtitle: Optional[str] = None
@@ -1116,6 +1121,8 @@ async def get_settings(user: dict = Depends(current_user)):
 @api.put("/settings")
 async def put_settings(body: SettingsIn, admin: dict = Depends(require_admin)):
     updates = body.model_dump(exclude_none=True)
+    if "primary_color" in updates and not _HEX_RE.match(updates["primary_color"]):
+        raise HTTPException(status_code=400, detail="لون غير صالح — استخدم صيغة #RRGGBB")
     updates["updated_at"] = now_iso()
     await db.settings.update_one({"key": "app"}, {"$set": updates}, upsert=True)
     return await get_settings(admin)
@@ -1265,6 +1272,8 @@ async def send_attachment(
         raise HTTPException(status_code=403, detail="لست جزءاً من هذه المحادثة")
     import base64
     content = await file.read()
+    if len(content) > 10 * 1024 * 1024:  # 10 MB limit
+        raise HTTPException(status_code=400, detail="حجم الملف كبير جداً (الحد الأقصى 10 ميغابايت)")
     doc = {
         "id": new_id(),
         "thread_id": thread_id,
