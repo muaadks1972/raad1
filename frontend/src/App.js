@@ -22,6 +22,7 @@ import Profile from "@/pages/Profile";
 import GradeCategories from "@/pages/GradeCategories";
 import Lessons from "@/pages/Lessons";
 import Schedule from "@/pages/Schedule";
+import QuickEntry from "@/pages/QuickEntry";
 import InstallPrompt from "@/components/InstallPrompt";
 import "@/App.css";
 
@@ -50,6 +51,7 @@ function App() {
               <Route path="/sections" element={<ProtectedRoute requireAdmin><Sections /></ProtectedRoute>} />
               <Route path="/students" element={<Students />} />
               <Route path="/grades" element={<Grades />} />
+              <Route path="/quick-entry" element={<QuickEntry />} />
               <Route path="/categories" element={<GradeCategories />} />
               <Route path="/formulas" element={<Formulas />} />
               <Route path="/exam-questions" element={<ExamQuestions />} />

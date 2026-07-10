@@ -252,10 +252,10 @@ export default function Grades() {
 
       <Card>
         <CardContent className="p-0">
-          <Table>
+          <Table className="min-w-[640px]">
             <TableHeader>
               <TableRow>
-                <TableHead className="sticky right-0 bg-card z-10">الطالب</TableHead>
+                <TableHead className="sticky right-0 bg-card z-10 shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.1)] min-w-[140px]">الطالب</TableHead>
                 <TableHead className="text-center">متوسط يومي</TableHead>
                 <TableHead className="text-center">متوسط شهري</TableHead>
                 <TableHead className="text-center">متوسط امتحان</TableHead>
@@ -274,10 +274,10 @@ export default function Grades() {
                   const noGrades = grades.length === 0;
                   return (
                     <TableRow key={student.id} data-testid={`grade-row-${student.id}`} className={noGrades ? "bg-amber-50/50 dark:bg-amber-900/10" : ""}>
-                      <TableCell className="sticky right-0 bg-card font-medium">
+                      <TableCell className="sticky right-0 bg-card font-medium shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.1)] min-w-[140px]">
                         <div className="flex items-center gap-2">
-                          {noGrades && <AlertTriangle className="h-4 w-4 text-amber-500" />}
-                          {student.full_name}
+                          {noGrades && <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />}
+                          <span className="truncate">{student.full_name}</span>
                         </div>
                       </TableCell>
                       <TableCell className="text-center"><span className={`inline-block px-2 py-1 rounded-md font-mono ${gradeColorClass(c.daily, thresholds, maxScore)}`}>{c.daily.toFixed(1)}</span></TableCell>

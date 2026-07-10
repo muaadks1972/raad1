@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import BottomNav from "@/components/BottomNav";
 import {
   LayoutDashboard, Users, BookOpen, GraduationCap, UsersRound,
   ClipboardList, FunctionSquare, FileText, FileBarChart, HardDriveDownload,
@@ -18,6 +19,7 @@ const nav = [
   { to: "/sections", label: "الشعب", icon: UsersRound, roles: ["admin"], testid: "nav-sections" },
   { to: "/students", label: "الطلبة", icon: GraduationCap, roles: ["admin", "teacher"], testid: "nav-students" },
   { to: "/grades", label: "سجل درجات المادة", icon: ClipboardList, roles: ["admin", "teacher"], testid: "nav-grades" },
+  { to: "/quick-entry", label: "الإدخال السريع", icon: ClipboardList, roles: ["admin", "teacher"], testid: "nav-quick-entry" },
   { to: "/categories", label: "تصنيف الامتحانات", icon: Tags, roles: ["admin", "teacher"], testid: "nav-categories" },
   { to: "/formulas", label: "معادلاتي", icon: FunctionSquare, roles: ["admin", "teacher"], testid: "nav-formulas" },
   { to: "/exam-questions", label: "أسئلة الامتحانات", icon: FileQuestion, roles: ["admin", "teacher"], testid: "nav-exam-questions" },
@@ -146,15 +148,33 @@ export default function Layout() {
           </Button>
         </header>
 
-        <div className="p-4 sm:p-6 lg:p-10 flex-1 min-w-0">
+        <div className="p-4 sm:p-6 lg:p-10 flex-1 min-w-0 pb-20 lg:pb-6">
           <Outlet />
         </div>
-        <footer className="py-4 text-center text-xs text-muted-foreground px-4">
+        <footer className="py-4 text-center text-xs text-muted-foreground px-4 pb-20 lg:pb-4">
           <span>تطوير المهندس معاد كاظم</span>
           <span className="opacity-50 mx-2">·</span>
           <span>© {new Date().getFullYear()} متوسطة كريمة آل البيت</span>
         </footer>
       </main>
+
+      {/* Mobile bottom navigation */}
+      <BottomNav moreDrawer={
+        <Sheet>
+          <SheetTrigger asChild>
+            <button
+              data-testid="bn-more-button"
+              className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <Menu className="h-5 w-5 opacity-80" />
+              <span className="leading-none">المزيد</span>
+            </button>
+          </SheetTrigger>
+          <SheetContent side="right" className="p-0 w-[300px]" data-testid="more-sidebar">
+            <SidebarContent {...sharedProps} />
+          </SheetContent>
+        </Sheet>
+      } />
     </div>
   );
 }
