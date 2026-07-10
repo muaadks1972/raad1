@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { useTheme } from "@/lib/theme";
@@ -266,17 +266,11 @@ function Footer() {
 
 export default function Landing() {
   const { user } = useAuth();
-  const navigate = useNavigate();
 
-  // If auth check completed AND user is logged in, redirect to dashboard.
-  // (user === null while loading, false when unauthenticated, object when logged in)
-  useEffect(() => {
-    if (user && user !== false) {
-      // Do not auto-redirect; give the user the choice via the "لوحة الأداء" button.
-      // Uncomment the next line to auto-redirect instead.
-      // navigate("/dashboard", { replace: true });
-    }
-  }, [user, navigate]);
+  // Note: We intentionally do NOT auto-redirect logged-in users away from
+  // this Landing page. Instead the TopBar swaps its CTA to "لوحة الأداء"
+  // so admins can preview the marketing page and jump back to the app.
+  useEffect(() => { /* no-op */ }, [user]);
 
   return (
     <div className="min-h-screen bg-background" data-testid="landing-page" dir="rtl">

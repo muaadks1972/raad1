@@ -24,7 +24,7 @@ export default function Login() {
     setLoading(false);
     if (ok) {
       toast.success("مرحباً بك");
-      navigate("/");
+      navigate("/dashboard", { replace: true });
     } else {
       toast.error("اسم المستخدم أو كلمة المرور غير صحيحة");
     }

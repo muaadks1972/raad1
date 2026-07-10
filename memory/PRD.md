@@ -58,6 +58,13 @@
 - Backend response for `/api/reports/custom` now includes `categories` list for enriched category-name rendering.
 - Tests: 13/13 new pytest cases + 58/59 regression (one obsolete iteration2 assertion rewritten to match the new scoping rule).
 
+## Iteration 8/9 (2026-02-XX) — Deployment prep + Landing page
+- **Deployment blocker fixed**: removed `.env`/`.env.*`/`*.env` patterns from `/app/.gitignore` (Emergent needs env files packaged during Cloud Build).
+- **External dependency removed**: Login page background switched from Unsplash CDN URL to a self-contained CSS radial gradient.
+- **Live top clock** (`TopClock.jsx`): Arabic (ar-EG) time + full date, updates every second; appears in a slim desktop top bar and a compact mobile strip.
+- **Landing page** at `/` (public): Hero + Features (10 cards) + Screenshots (3 cards) + CTA + Footer. WhatsApp CTA to `+9647711605595`. RTL. Route rewire: Dashboard moved to `/dashboard`, sidebar/BottomNav updated, Login post-auth redirect updated.
+- Verified via `iteration_7.json`, `iteration_8.json`, `iteration_9.json` — 100% pass.
+
 ## Prioritized Backlog
 ### P2
 - Multi-tenant (independent DBs per school) — deferred.
