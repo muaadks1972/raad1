@@ -195,7 +195,7 @@ export default function Grades() {
       />
 
       {/* Filters */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <div>
           <Label className="text-xs mb-1 block">الشعبة</Label>
           <Select value={selSection} onValueChange={setSelSection}>
@@ -219,7 +219,7 @@ export default function Grades() {
           <div className="flex gap-2">
             <Input data-testid="grades-date-to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
             {(dateFrom || dateTo) && (
-              <Button variant="outline" size="icon" onClick={() => { setDateFrom(""); setDateTo(""); }} data-testid="clear-date-range"><X className="h-4 w-4" /></Button>
+              <Button variant="outline" size="icon" onClick={() => { setDateFrom(""); setDateTo(""); }} data-testid="clear-date-range" className="shrink-0"><X className="h-4 w-4" /></Button>
             )}
           </div>
         </div>
@@ -243,10 +243,10 @@ export default function Grades() {
       )}
 
       {selSection && selSubject && (
-        <div className="grid grid-cols-3 gap-3 mb-4">
-          <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">المتوسط</div><div className="font-display text-2xl font-bold tabular-nums">{stats.avg}</div></CardContent></Card>
-          <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">الأدنى</div><div className="font-display text-2xl font-bold tabular-nums">{stats.min}</div></CardContent></Card>
-          <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">الأعلى</div><div className="font-display text-2xl font-bold tabular-nums">{stats.max}</div></CardContent></Card>
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-4">
+          <Card><CardContent className="p-3 sm:p-4"><div className="text-[11px] sm:text-xs text-muted-foreground">المتوسط</div><div className="font-display text-lg sm:text-2xl font-bold tabular-nums">{stats.avg}</div></CardContent></Card>
+          <Card><CardContent className="p-3 sm:p-4"><div className="text-[11px] sm:text-xs text-muted-foreground">الأدنى</div><div className="font-display text-lg sm:text-2xl font-bold tabular-nums">{stats.min}</div></CardContent></Card>
+          <Card><CardContent className="p-3 sm:p-4"><div className="text-[11px] sm:text-xs text-muted-foreground">الأعلى</div><div className="font-display text-lg sm:text-2xl font-bold tabular-nums">{stats.max}</div></CardContent></Card>
         </div>
       )}
 

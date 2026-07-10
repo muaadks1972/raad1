@@ -180,11 +180,11 @@ export default function CustomReport() {
       </CardContent></Card>
 
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <Button onClick={run} data-testid="cr-run-button"><PlayCircle className="h-4 w-4 me-2" />توليد التقرير</Button>
-        <div className="flex-1" />
-        <Button variant="outline" onClick={() => exportPDF("تقرير مخصص", headers, exportRows, { gradeColIndexes: scoreIdx >= 0 ? [scoreIdx] : [], maxScore: 100 })} disabled={!rows.length} data-testid="cr-export-pdf"><FileText className="h-4 w-4 me-2" />PDF</Button>
-        <Button variant="outline" onClick={() => exportDOCX("تقرير مخصص", headers, exportRows, { gradeColIndexes: scoreIdx >= 0 ? [scoreIdx] : [], maxScore: 100 })} disabled={!rows.length} data-testid="cr-export-docx"><FileType className="h-4 w-4 me-2" />DOCX</Button>
-        <Button variant="outline" onClick={() => printReport("تقرير مخصص", headers, exportRows, { gradeColIndexes: scoreIdx >= 0 ? [scoreIdx] : [], maxScore: 100 })} disabled={!rows.length} data-testid="cr-print"><Printer className="h-4 w-4 me-2" />طباعة</Button>
+        <Button onClick={run} data-testid="cr-run-button" className="w-full sm:w-auto"><PlayCircle className="h-4 w-4 me-2" />توليد التقرير</Button>
+        <div className="hidden sm:block flex-1" />
+        <Button variant="outline" onClick={() => exportPDF("تقرير مخصص", headers, exportRows, { gradeColIndexes: scoreIdx >= 0 ? [scoreIdx] : [], maxScore: 100 })} disabled={!rows.length} data-testid="cr-export-pdf" className="flex-1 sm:flex-none"><FileText className="h-4 w-4 me-2" />PDF</Button>
+        <Button variant="outline" onClick={() => exportDOCX("تقرير مخصص", headers, exportRows, { gradeColIndexes: scoreIdx >= 0 ? [scoreIdx] : [], maxScore: 100 })} disabled={!rows.length} data-testid="cr-export-docx" className="flex-1 sm:flex-none"><FileType className="h-4 w-4 me-2" />DOCX</Button>
+        <Button variant="outline" onClick={() => printReport("تقرير مخصص", headers, exportRows, { gradeColIndexes: scoreIdx >= 0 ? [scoreIdx] : [], maxScore: 100 })} disabled={!rows.length} data-testid="cr-print" className="flex-1 sm:flex-none"><Printer className="h-4 w-4 me-2" />طباعة</Button>
       </div>
 
       <Card>

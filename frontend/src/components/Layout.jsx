@@ -137,9 +137,9 @@ export default function Layout() {
               <SidebarContent {...sharedProps} onNav={() => setMobileOpen(false)} />
             </SheetContent>
           </Sheet>
-          <div className="flex items-center gap-2 font-display font-bold text-sm">
-            <SchoolIcon className="h-5 w-5" />
-            متوسطة كريمة آل البيت
+          <div className="flex items-center gap-2 font-display font-bold text-sm min-w-0">
+            <SchoolIcon className="h-5 w-5 shrink-0" />
+            <span className="truncate">متوسطة كريمة آل البيت</span>
           </div>
           <Button variant="ghost" size="icon" onClick={toggle} className="text-primary-foreground hover:bg-primary-foreground/10">
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}

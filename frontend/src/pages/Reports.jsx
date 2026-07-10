@@ -97,7 +97,7 @@ export default function Reports() {
         description="تقرير طلبة الشعبة مع درجاتهم"
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
         <div>
           <Label className="text-xs mb-1 block">الشعبة</Label>
           <Select value={selSection} onValueChange={setSelSection}>
@@ -115,10 +115,10 @@ export default function Reports() {
             </SelectContent>
           </Select>
         </div>
-        <div className="flex items-end gap-2">
-          <Button variant="outline" onClick={() => exportPDF(title, headers, exportRows, { gradeColIndexes: [2, 3, 4, 5], thresholds, maxScore })} disabled={!selSection} data-testid="export-pdf-button"><FileText className="h-4 w-4 me-2" />PDF</Button>
-          <Button variant="outline" onClick={() => exportDOCX(title, headers, exportRows, { gradeColIndexes: [2, 3, 4, 5], thresholds, maxScore })} disabled={!selSection} data-testid="export-docx-button"><FileType className="h-4 w-4 me-2" />DOCX</Button>
-          <Button variant="outline" onClick={() => printReport(title, headers, exportRows, { gradeColIndexes: [2, 3, 4, 5], thresholds, maxScore })} disabled={!selSection} data-testid="print-button"><Printer className="h-4 w-4 me-2" />طباعة</Button>
+        <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-1">
+          <Button variant="outline" onClick={() => exportPDF(title, headers, exportRows, { gradeColIndexes: [2, 3, 4, 5], thresholds, maxScore })} disabled={!selSection} data-testid="export-pdf-button" className="flex-1 sm:flex-none"><FileText className="h-4 w-4 me-2" />PDF</Button>
+          <Button variant="outline" onClick={() => exportDOCX(title, headers, exportRows, { gradeColIndexes: [2, 3, 4, 5], thresholds, maxScore })} disabled={!selSection} data-testid="export-docx-button" className="flex-1 sm:flex-none"><FileType className="h-4 w-4 me-2" />DOCX</Button>
+          <Button variant="outline" onClick={() => printReport(title, headers, exportRows, { gradeColIndexes: [2, 3, 4, 5], thresholds, maxScore })} disabled={!selSection} data-testid="print-button" className="flex-1 sm:flex-none"><Printer className="h-4 w-4 me-2" />طباعة</Button>
         </div>
       </div>
 

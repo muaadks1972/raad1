@@ -41,11 +41,11 @@ export default function Login() {
 
       <div className="relative w-full max-w-md space-y-4">
         <div className="text-center space-y-2 mb-6">
-          <div className="mx-auto h-14 w-14 rounded-md bg-primary text-primary-foreground grid place-content-center font-display font-black text-2xl shadow-lg">
+          <div className="mx-auto h-12 w-12 sm:h-14 sm:w-14 rounded-md bg-primary text-primary-foreground grid place-content-center font-display font-black text-xl sm:text-2xl shadow-lg">
             ك
           </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">متوسطة كريمة أل البيت</h1>
-          <p className="text-sm text-muted-foreground">نظام تسجيل الدرجات وسجل المتابعة</p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">متوسطة كريمة أل البيت</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground">نظام تسجيل الدرجات وسجل المتابعة</p>
         </div>
 
         <Card className="shadow-xl">

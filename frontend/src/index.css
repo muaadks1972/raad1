@@ -72,6 +72,18 @@ body {
     * { @apply border-border; }
     body { @apply bg-background text-foreground; }
     h1, h2, h3, h4, h5 { font-family: 'Kufam', 'IBM Plex Sans Arabic', sans-serif; }
+
+    /* Prevent iOS zoom on input focus (16px minimum) */
+    input, select, textarea { font-size: 16px; }
+    @screen sm {
+        input, select, textarea { font-size: inherit; }
+    }
+    /* Better tap targets on touch devices */
+    @media (hover: none) and (pointer: coarse) {
+        button, [role="button"], a { min-height: 40px; }
+    }
+    /* Safe-area for iPhone notch */
+    body { padding-bottom: env(safe-area-inset-bottom); }
 }
 
 /* Grade color pills */
