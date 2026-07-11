@@ -58,12 +58,13 @@
 - Backend response for `/api/reports/custom` now includes `categories` list for enriched category-name rendering.
 - Tests: 13/13 new pytest cases + 58/59 regression (one obsolete iteration2 assertion rewritten to match the new scoping rule).
 
-## Iteration 8/9 (2026-02-XX) — Deployment prep + Landing page
-- **Deployment blocker fixed**: removed `.env`/`.env.*`/`*.env` patterns from `/app/.gitignore` (Emergent needs env files packaged during Cloud Build).
+## Iteration 8/9/10/11 (2026-02-XX) — Deployment prep + Landing page + REAL deploy fix
+- **Iteration 11 (deploy blocker root cause):** `yarn build` was failing due to `docx@9.7.1` having a Babel/webpack incompatibility (`SyntaxError: arrow-super with class` in docx/dist/index.mjs). Downgraded to `docx@^8.6.0` — v8 API is 100% compatible with our usage (Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, HeadingLevel, AlignmentType, ShadingType, WidthType, BorderStyle, Header). Also removed unused `litellm @ https://customer-assets.emergentagent.com/...` (private URL Cloud Build can't reach) and `emergentintegrations==0.2.0` (requires private extra-index-url) from `requirements.txt`. Neither is imported anywhere in `/app/backend/`. Verified: `yarn build` now compiles successfully (466KB main + chunks); DOCX/PDF exports still produce valid files.
+- **Deployment blocker fixed**: removed `.env`/`.env.*`/`*.env` patterns from `/app/.gitignore`.
 - **External dependency removed**: Login page background switched from Unsplash CDN URL to a self-contained CSS radial gradient.
-- **Live top clock** (`TopClock.jsx`): Arabic (ar-EG) time + full date, updates every second; appears in a slim desktop top bar and a compact mobile strip.
-- **Landing page** at `/` (public): Hero + Features (10 cards) + Screenshots (3 cards) + CTA + Footer. WhatsApp CTA to `+9647711605595`. RTL. Route rewire: Dashboard moved to `/dashboard`, sidebar/BottomNav updated, Login post-auth redirect updated.
-- Verified via `iteration_7.json`, `iteration_8.json`, `iteration_9.json` — 100% pass.
+- **Live top clock** (`TopClock.jsx`): Arabic (ar-EG) time + full date, updates every second.
+- **Landing page** at `/` (public): Hero + 10 features + 3 screenshots + CTA + WhatsApp (+9647711605595). Dashboard moved to `/dashboard`.
+- Verified via `iteration_7.json` → `iteration_11.json` — 100% pass across all iterations.
 
 ## Prioritized Backlog
 ### P2
