@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 11 — Post docx v9->v8 downgrade + requirements.txt cleanup regression. ALL CRITICAL TESTS PASS. Backend 7/7 smoke tests pass. Frontend: landing (all 13 testids), login->dashboard, reports page + DOCX export (8897 bytes, valid file) + PDF export (3.2MB, valid file) — no console errors from docx/jspdf/html2canvas modules. docx@8.6.0 API is 100% compatible with the exportHelpers.js usage. Deployment-critical downgrade verified safe.",
+  "assertions_verified": [
+    {"assertion": "POST /api/auth/login Admin/Admin123 -> 200 with token", "result": "PASS"},
+    {"assertion": "POST /api/auth/login wrong pw -> 401", "result": "PASS"},
+    {"assertion": "GET /api/auth/me with token -> admin object", "result": "PASS"},
+    {"assertion": "GET /api/students, /api/subjects, /api/sections -> 200 arrays", "result": "PASS"},
+    {"assertion": "Landing / renders with data-testid=landing-page", "result": "PASS"},
+    {"assertion": "hero-login-btn, hero-whatsapp-btn, cta-whatsapp-btn visible", "result": "PASS"},
+    {"assertion": "feature-card-0..9 all visible (10x)", "result": "PASS"},
+    {"assertion": "Login Admin/Admin123 -> /dashboard", "result": "PASS"},
+    {"assertion": "top-clock, desktop-top-bar, sidebar-school-settings-btn visible on dashboard", "result": "PASS"},
+    {"assertion": "mobile-school-settings-btn hidden on desktop viewport (expected)", "result": "PASS (hidden as expected on 1920px)"},
+    {"assertion": "/reports renders with reports-page testid", "result": "PASS"},
+    {"assertion": "Section selector shows 10 sections, first selectable", "result": "PASS"},
+    {"assertion": "CRITICAL: export-docx-button triggers .docx download (docx v8 API compat)", "result": "PASS — تقرير شعبة أ.docx, 8897 bytes, no console errors"},
+    {"assertion": "export-pdf-button triggers .pdf download", "result": "PASS — تقرير شعبة أ.pdf, 3.2MB, no console errors"}
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "notes": "Pre-auth /api/auth/me 401 console errors on /login route are expected (auth-check before credentials submitted). Not a bug."
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration11_smoke.py",
+    "/app/test_reports/pytest/iteration11_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "docx@8.6.0 usage in /app/frontend/src/lib/exportHelpers.js is 100% API-compatible: Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, HeadingLevel, AlignmentType, ShadingType, WidthType, BorderStyle, Header all present in v8. bidirectional/rightToLeft options work as before.",
+    "requirements.txt cleanup: litellm & emergentintegrations correctly absent — grep confirms neither is imported anywhere in /app/backend/. No runtime impact.",
+    "yarn.lock: docx locked to 8.6.0 in node_modules. Ready for Cloud Build."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration11_smoke.py (new)",
+    "/app/test_reports/pytest/iteration11_results.xml (new)",
+    "/app/test_reports/iteration_11.json (new)"
+  ],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "100% (14/14 assertions)"},
+  "test_credentials": "Admin / Admin123 — works",
+  "seed_data_creation": "None — used existing seeded sections",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "docx v9->v8 downgrade fully verified functional. DOCX and PDF exports both produce valid downloadable files with correct file sizes and no console errors. Landing + Login + Dashboard smoke intact. Deploy blocker (yarn build failure from docx v9.7.1 arrow-super issue) is resolved. Safe to ship.",
+  "rca of the issue": "N/A — this iteration was a regression verification, not a bug fix. The docx v9.7.1 → v8.6.0 downgrade fixed the yarn build failure (SyntaxError from arrow-super/class in docx/dist/index.mjs during babel/webpack transform). Verified downgrade did not regress the DOCX export feature."
+}
