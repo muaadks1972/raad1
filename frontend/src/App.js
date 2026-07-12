@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
 import { SettingsProvider } from "@/lib/settings";
+import { ChatNotificationsProvider } from "@/lib/chatNotifications";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Layout from "@/components/Layout";
 import Login from "@/pages/Login";
@@ -41,6 +42,7 @@ function App() {
     <ThemeProvider>
       <SettingsProvider>
         <AuthProvider>
+          <ChatNotificationsProvider>
           <BrowserRouter>
             <Routes>
             <Route path="/" element={<Landing />} />
@@ -77,6 +79,7 @@ function App() {
         </BrowserRouter>
         <Toaster richColors position="top-center" />
         <InstallPrompt />
+        </ChatNotificationsProvider>
       </AuthProvider>
       </SettingsProvider>
     </ThemeProvider>

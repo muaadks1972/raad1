@@ -7,12 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Plus, Send, Paperclip, MessageCircle, User, Download } from "lucide-react";
+import { Plus, Send, Paperclip, MessageCircle, Download, Bell, BellOff } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { useChatNotifications } from "@/lib/chatNotifications";
 
 export default function Chat() {
   const { user } = useAuth();
+  const { unread, refresh: refreshUnread, permission, requestPermission } = useChatNotifications();
   const [threads, setThreads] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [activeThread, setActiveThread] = useState(null);
@@ -49,12 +51,17 @@ export default function Chat() {
         const { data } = await api.get(`/chat/threads/${activeThread.id}/messages`);
         setMessages(data);
         setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+        // Mark thread as read when we look at it
+        try {
+          await api.post(`/chat/threads/${activeThread.id}/read`);
+          refreshUnread();
+        } catch { /* non-fatal */ }
       } catch (e) { toast.error(apiError(e)); }
     };
     load();
     const timer = setInterval(load, 5000);
     return () => clearInterval(timer);
-  }, [activeThread]);
+  }, [activeThread, refreshUnread]);
 
   const createThread = async () => {
     if (!newForm.name.trim()) return toast.error("أدخل عنوان المحادثة");
@@ -119,33 +126,49 @@ export default function Chat() {
         title="محادثات المدرسين"
         description="محادثات داخلية خاصة بمشاركيها فقط، مع إمكانية تبادل الوثائق"
         action={
-          <Dialog open={newOpen} onOpenChange={setNewOpen}>
-            <DialogTrigger asChild>
-              <Button data-testid="new-thread-button"><Plus className="h-4 w-4 me-2" />محادثة جديدة</Button>
-            </DialogTrigger>
-            <DialogContent data-testid="new-thread-dialog">
-              <DialogHeader><DialogTitle>محادثة جديدة</DialogTitle></DialogHeader>
-              <div className="space-y-3">
-                <div><Label>عنوان المحادثة</Label><Input data-testid="thread-name-input" value={newForm.name} onChange={(e) => setNewForm({ ...newForm, name: e.target.value })} /></div>
-                <div>
-                  <Label className="mb-2 block">المشاركون</Label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-auto p-3 rounded-md border border-border">
-                    {teachers.length === 0 && <div className="text-sm text-muted-foreground col-span-2">لا يوجد مدرسون آخرون</div>}
-                    {teachers.map((t) => (
-                      <label key={t.id} className="flex items-center gap-2 cursor-pointer text-sm" data-testid={`participant-${t.id}`}>
-                        <Checkbox checked={newForm.participant_ids.includes(t.id)} onCheckedChange={() => toggleParticipant(t.id)} />
-                        {t.full_name}
-                      </label>
-                    ))}
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                const p = await requestPermission();
+                if (p === "granted") toast.success("تم تفعيل الإشعارات");
+                else if (p === "denied") toast.error("تم رفض الإشعارات — يمكنك تفعيلها من إعدادات المتصفح");
+              }}
+              data-testid="chat-notif-permission-btn"
+              title="الإشعارات"
+            >
+              {permission === "granted" ? <Bell className="h-4 w-4 text-emerald-600" /> : <BellOff className="h-4 w-4" />}
+              <span className="hidden sm:inline ms-2">{permission === "granted" ? "الإشعارات مفعلة" : "تفعيل الإشعارات"}</span>
+            </Button>
+            <Dialog open={newOpen} onOpenChange={setNewOpen}>
+              <DialogTrigger asChild>
+                <Button data-testid="new-thread-button"><Plus className="h-4 w-4 me-2" />محادثة جديدة</Button>
+              </DialogTrigger>
+              <DialogContent data-testid="new-thread-dialog">
+                <DialogHeader><DialogTitle>محادثة جديدة</DialogTitle></DialogHeader>
+                <div className="space-y-3">
+                  <div><Label>عنوان المحادثة</Label><Input data-testid="thread-name-input" value={newForm.name} onChange={(e) => setNewForm({ ...newForm, name: e.target.value })} /></div>
+                  <div>
+                    <Label className="mb-2 block">المشاركون</Label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-auto p-3 rounded-md border border-border">
+                      {teachers.length === 0 && <div className="text-sm text-muted-foreground col-span-2">لا يوجد مدرسون آخرون</div>}
+                      {teachers.map((t) => (
+                        <label key={t.id} className="flex items-center gap-2 cursor-pointer text-sm" data-testid={`participant-${t.id}`}>
+                          <Checkbox checked={newForm.participant_ids.includes(t.id)} onCheckedChange={() => toggleParticipant(t.id)} />
+                          {t.full_name}
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setNewOpen(false)}>إلغاء</Button>
-                <Button onClick={createThread} data-testid="create-thread-submit">إنشاء</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setNewOpen(false)}>إلغاء</Button>
+                  <Button onClick={createThread} data-testid="create-thread-submit">إنشاء</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
         }
       />
 
@@ -156,18 +179,28 @@ export default function Chat() {
             {threads.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground text-sm"><MessageCircle className="mx-auto h-8 w-8 mb-2 opacity-40" />لا توجد محادثات</div>
             ) : (
-              threads.map((t) => (
+              threads.map((t) => {
+                const cnt = unread.threads?.[t.id] || 0;
+                return (
                 <button
                   key={t.id}
                   onClick={() => setActiveThread(t)}
                   data-testid={`thread-${t.id}`}
                   className={`w-full text-start p-3 border-b border-border hover:bg-muted transition-colors ${activeThread?.id === t.id ? "bg-primary/5" : ""}`}
                 >
-                  <div className="font-display font-semibold truncate">{t.name}</div>
-                  <div className="text-xs text-muted-foreground truncate">{t.last_message || "لا رسائل بعد"}</div>
+                  <div className="flex items-center gap-2">
+                    <div className="font-display font-semibold truncate flex-1">{t.name}</div>
+                    {cnt > 0 && (
+                      <span data-testid={`thread-badge-${t.id}`} className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[10px] font-bold grid place-content-center">
+                        {cnt > 9 ? "9+" : cnt}
+                      </span>
+                    )}
+                  </div>
+                  <div className={`text-xs truncate ${cnt > 0 ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{t.last_message || "لا رسائل بعد"}</div>
                   <div className="text-[10px] text-muted-foreground mt-1">{t.updated_at?.slice(0, 10)}</div>
                 </button>
-              ))
+                );
+              })
             )}
           </CardContent>
         </Card>

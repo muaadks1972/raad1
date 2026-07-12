@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import BottomNav from "@/components/BottomNav";
 import TopClock from "@/components/TopClock";
+import { useChatNotifications } from "@/lib/chatNotifications";
 import {
   LayoutDashboard, Users, BookOpen, GraduationCap, UsersRound,
   ClipboardList, FunctionSquare, FileText, FileBarChart, HardDriveDownload,
@@ -41,6 +42,7 @@ function SidebarContent({ items, user, theme, toggle, logout, navigate, settings
   const schoolName = settings?.school_name || "متوسطة كريمة آل البيت";
   const subtitle = settings?.subtitle || "سجل الدرجات والمتابعة";
   const logo = settings?.logo_letter || "ك";
+  const { unread } = useChatNotifications();
   return (
     <div className="flex flex-col h-full">
       {/* Brand header */}
@@ -75,6 +77,11 @@ function SidebarContent({ items, user, theme, toggle, logout, navigate, settings
               <>
                 <Icon className="h-4 w-4 shrink-0" />
                 <span className="flex-1 text-start">{label}</span>
+                {to === "/chat" && unread.total > 0 && (
+                  <span data-testid="sidebar-chat-badge" className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[10px] font-bold grid place-content-center animate-pulse">
+                    {unread.total > 99 ? "99+" : unread.total}
+                  </span>
+                )}
                 {isActive && <ChevronLeft className="h-4 w-4 opacity-80" />}
               </>
             )}
@@ -186,7 +193,7 @@ export default function Layout() {
             </div>
           </div>
           <div className="px-3 pb-1.5 flex items-center justify-center bg-primary/95">
-            <TopClock compact className="text-[11px] text-primary-foreground/95" />
+            <TopClock className="text-[11px] text-primary-foreground/95" />
           </div>
         </header>
 

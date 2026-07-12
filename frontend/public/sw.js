@@ -2,7 +2,7 @@
 // - Bumped cache version to force old clients to invalidate stale bundles.
 // - Network-first for HTML + JS/CSS so app updates propagate immediately.
 // - Cache-first only for static images/fonts/icons.
-const CACHE = "grade-report-v3";
+const CACHE = "grade-report-v4";
 const CORE = ["/manifest.json", "/icon.svg", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -20,6 +20,22 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("message", (e) => {
   if (e.data === "SKIP_WAITING") self.skipWaiting();
+});
+
+// Focus/open the chat page when a notification is clicked
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsArr) => {
+      for (const c of clientsArr) {
+        if ("focus" in c) {
+          c.postMessage({ type: "OPEN_CHAT" });
+          return c.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow("/chat");
+    })
+  );
 });
 
 function isStaticAsset(url) {

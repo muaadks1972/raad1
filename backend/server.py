@@ -593,16 +593,18 @@ async def delete_grade(grade_id: str, user: dict = Depends(current_user)):
 ALLOWED_FORMULA_VARS = {"daily", "monthly", "exam", "max"}
 
 
-def validate_formula(expr: str) -> Optional[str]:
+def validate_formula(expr: str, extra_names: Optional[list] = None) -> Optional[str]:
     """Validate a formula uses only allowed variables and +-*/(). Returns error string or None."""
     if not expr or not expr.strip():
         return "المعادلة فارغة"
     if "__" in expr:
         return "المعادلة تحتوي رموز غير مسموحة"
-    ev = SimpleEval(
-        functions={},
-        names={"daily": 10, "monthly": 10, "exam": 10, "max": 100},
-    )
+    names = {"daily": 10, "monthly": 10, "exam": 10, "max": 100}
+    for n in (extra_names or []):
+        if not n or not n.replace("_", "").isalnum():
+            continue
+        names[n] = 10
+    ev = SimpleEval(functions={}, names=names)
     try:
         result = ev.eval(expr)
         float(result)
@@ -637,7 +639,7 @@ async def list_formulas(user: dict = Depends(current_user)):
 
 @api.post("/formulas/validate")
 async def formula_validate(body: dict, user: dict = Depends(current_user)):
-    err = validate_formula(body.get("formula", ""))
+    err = validate_formula(body.get("formula", ""), body.get("extra_names") or [])
     return {"valid": err is None, "error": err}
 
 
@@ -645,7 +647,12 @@ async def formula_validate(body: dict, user: dict = Depends(current_user)):
 async def upsert_formula(body: FormulaIn, user: dict = Depends(current_user)):
     if user.get("role") == "teacher" and body.teacher_id != user["id"]:
         raise HTTPException(status_code=403, detail="لا يمكن ضبط معادلة لمدرس آخر")
-    err = validate_formula(body.formula)
+    # Load category names for this teacher+subject so category variables validate
+    cat_docs = await db.grade_categories.find({
+        "teacher_id": body.teacher_id, "subject_id": body.subject_id
+    }).sort("order", 1).to_list(200)
+    extra_names = [f"c{i+1}" for i in range(len(cat_docs))]
+    err = validate_formula(body.formula, extra_names)
     if err:
         raise HTTPException(status_code=400, detail=err)
     existing = await db.formulas.find_one({"teacher_id": body.teacher_id, "subject_id": body.subject_id})
@@ -1280,6 +1287,44 @@ async def list_threads(user: dict = Depends(current_user)):
     q = {"participant_ids": user["id"]}
     docs = await db.threads.find(q).sort("updated_at", -1).to_list(200)
     return clean_list(docs)
+
+
+@api.get("/chat/unread")
+async def chat_unread(user: dict = Depends(current_user)):
+    """Return total unread + per-thread unread counts for the current user."""
+    threads = await db.threads.find({"participant_ids": user["id"]}).to_list(500)
+    per_thread: dict = {}
+    total = 0
+    latest_message_at: Optional[str] = None
+    for t in threads:
+        last_read = (t.get("last_read_by") or {}).get(user["id"]) or "1970-01-01T00:00:00+00:00"
+        cnt = await db.messages.count_documents({
+            "thread_id": t["id"],
+            "sender_id": {"$ne": user["id"]},
+            "created_at": {"$gt": last_read},
+        })
+        if cnt > 0:
+            per_thread[t["id"]] = cnt
+            total += cnt
+        # track newest message across threads for the client to detect new arrivals
+        if t.get("updated_at") and (latest_message_at is None or t["updated_at"] > latest_message_at):
+            if t.get("last_message"):
+                latest_message_at = t["updated_at"]
+    return {"total": total, "threads": per_thread, "latest_at": latest_message_at}
+
+
+@api.post("/chat/threads/{tid}/read")
+async def mark_thread_read(tid: str, user: dict = Depends(current_user)):
+    thread = await db.threads.find_one({"id": tid})
+    if not thread:
+        raise HTTPException(status_code=404, detail="المحادثة غير موجودة")
+    if user["id"] not in thread.get("participant_ids", []):
+        raise HTTPException(status_code=403, detail="لست جزءاً من هذه المحادثة")
+    await db.threads.update_one(
+        {"id": tid},
+        {"$set": {f"last_read_by.{user['id']}": now_iso()}},
+    )
+    return {"ok": True}
 
 
 @api.post("/chat/threads")

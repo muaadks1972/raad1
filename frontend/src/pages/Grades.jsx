@@ -28,6 +28,7 @@ export default function Grades() {
   const [categories, setCategories] = useState([]);
   const [selSection, setSelSection] = useState("");
   const [selSubject, setSelSubject] = useState("");
+  const [selGradeLevel, setSelGradeLevel] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [addOpen, setAddOpen] = useState(false);
@@ -66,6 +67,24 @@ export default function Grades() {
       .then((r) => setGrades(r.data))
       .catch((e) => toast.error(apiError(e)));
   }, [selSection, selSubject, dateFrom, dateTo]);
+
+  // Distinct grade levels from sections (for the الصف filter)
+  const gradeLevels = useMemo(() => {
+    const set = new Set(sections.map((s) => s.grade_level).filter(Boolean));
+    return Array.from(set);
+  }, [sections]);
+
+  // Reset section when grade level changes if current section doesn't belong
+  useEffect(() => {
+    if (!selGradeLevel) return;
+    const sec = sections.find((s) => s.id === selSection);
+    if (sec && sec.grade_level !== selGradeLevel) setSelSection("");
+  }, [selGradeLevel, sections, selSection]);
+
+  const visibleSections = useMemo(() => {
+    if (!selGradeLevel) return sections;
+    return sections.filter((s) => s.grade_level === selGradeLevel);
+  }, [sections, selGradeLevel]);
 
   const subject = subjects.find((s) => s.id === selSubject);
   const formula = formulas.find((f) => f.subject_id === selSubject && (user.role === "admin" || f.teacher_id === user.id));
@@ -195,12 +214,22 @@ export default function Grades() {
       />
 
       {/* Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4">
+        <div>
+          <Label className="text-xs mb-1 block">الصف (المرحلة)</Label>
+          <Select value={selGradeLevel} onValueChange={(v) => setSelGradeLevel(v === "__all__" ? "" : v)}>
+            <SelectTrigger data-testid="grades-grade-level-select"><SelectValue placeholder="الكل" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">كل الصفوف</SelectItem>
+              {gradeLevels.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
         <div>
           <Label className="text-xs mb-1 block">الشعبة</Label>
           <Select value={selSection} onValueChange={setSelSection}>
             <SelectTrigger data-testid="grades-section-select"><SelectValue placeholder="اختر الشعبة" /></SelectTrigger>
-            <SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+            <SelectContent>{visibleSections.map((s) => <SelectItem key={s.id} value={s.id}>{s.name} {s.grade_level ? `— ${s.grade_level}` : ""}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div>

@@ -3,12 +3,13 @@
  * Grammar: expr = term (( '+' | '-' ) term)*
  *          term = factor (( '*' | '/' ) factor)*
  *          factor = number | name | '(' expr ')' | '-' factor
- * Variables allowed: daily, monthly, exam, max
+ * Base variables: daily, monthly, exam, max
+ * Extra (category) variables: passed via `extraNames` param (e.g. ["c1","c2","c3"])
  * Rejects: __import__, function calls, dot access, etc.
  */
-const ALLOWED = new Set(["daily", "monthly", "exam", "max"]);
+const BASE_ALLOWED = new Set(["daily", "monthly", "exam", "max"]);
 
-function tokenize(input) {
+function tokenize(input, allowedSet) {
   const tokens = [];
   let i = 0;
   const s = String(input || "").trim();
@@ -26,7 +27,7 @@ function tokenize(input) {
       let j = i;
       while (j < s.length && /[a-zA-Z_0-9]/.test(s[j])) j++;
       const name = s.slice(i, j);
-      if (!ALLOWED.has(name)) throw new Error(`متغير غير مسموح: ${name}`);
+      if (!allowedSet.has(name)) throw new Error(`متغير غير مسموح: ${name}`);
       tokens.push({ type: "name", value: name });
       i = j; continue;
     }
@@ -75,14 +76,18 @@ function parse(tokens, vars) {
   return result;
 }
 
-export function safeEvalFormula(expr, vars) {
-  const tokens = tokenize(expr);
+export function safeEvalFormula(expr, vars, extraNames) {
+  const allowed = new Set(BASE_ALLOWED);
+  (extraNames || []).forEach((n) => allowed.add(n));
+  const tokens = tokenize(expr, allowed);
   return parse(tokens, vars);
 }
 
-export function validateFormula(expr) {
+export function validateFormula(expr, extraNames) {
   try {
-    safeEvalFormula(expr, { daily: 10, monthly: 10, exam: 10, max: 100 });
+    const previewVars = { daily: 10, monthly: 10, exam: 10, max: 100 };
+    (extraNames || []).forEach((n) => { previewVars[n] = 10; });
+    safeEvalFormula(expr, previewVars, extraNames);
     return { valid: true };
   } catch (e) {
     return { valid: false, error: e.message };
@@ -93,40 +98,58 @@ export function validateFormula(expr) {
 export function computeFinal(grades, formula, thresholds, maxScore, categories) {
   const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
 
-  // If categories are defined, use weighted sum by category
-  if (categories && categories.length > 0) {
-    const catGrades = {};
-    grades.forEach((g) => {
-      if (g.category_id) (catGrades[g.category_id] = catGrades[g.category_id] || []).push(g.score);
-    });
-    let total = 0;
-    let totalWeight = 0;
-    const perCat = {};
-    categories.forEach((c) => {
-      const scores = catGrades[c.id] || [];
-      const a = avg(scores);
-      const catMax = c.max_score || maxScore || 100;
-      const w = Number(c.weight) || 0;
-      perCat[c.id] = { avg: a, weight: w, max: catMax };
-      // Normalize category score to percentage, then apply weight, then scale to maxScore
-      const pct = catMax > 0 ? (a / catMax) : 0;
-      total += pct * w;
-      totalWeight += w;
-    });
-    // Final scaled to maxScore
-    const finalPct = totalWeight > 0 ? total / totalWeight : 0;
-    const final = finalPct * (maxScore || 100);
-    // Also compute legacy daily/monthly/exam for backward display
-    const daily = avg(grades.filter((g) => g.grade_type === "daily").map((g) => g.score));
-    const monthly = avg(grades.filter((g) => g.grade_type === "monthly").map((g) => g.score));
-    const exam = avg(grades.filter((g) => g.grade_type === "exam").map((g) => g.score));
-    return { daily, monthly, exam, final: Math.round(final * 100) / 100, perCat };
-  }
+  // Category averages (per-category)
+  const catGradesById = {};
+  grades.forEach((g) => {
+    if (g.category_id) (catGradesById[g.category_id] = catGradesById[g.category_id] || []).push(g.score);
+  });
 
+  // Base derived values (used by both formula flavors)
   const daily = avg(grades.filter((g) => g.grade_type === "daily").map((g) => g.score));
   const monthly = avg(grades.filter((g) => g.grade_type === "monthly").map((g) => g.score));
   const exam = avg(grades.filter((g) => g.grade_type === "exam").map((g) => g.score));
   const max = maxScore || 100;
+
+  // If categories exist AND formula references category variables (c1..cN), use it
+  const hasCats = Array.isArray(categories) && categories.length > 0;
+  const referencesCatVars = !!formula && /\bc\d+\b/.test(formula);
+
+  if (hasCats && referencesCatVars) {
+    const catVars = {};
+    const perCat = {};
+    categories.forEach((c, idx) => {
+      const a = avg(catGradesById[c.id] || []);
+      catVars[`c${idx + 1}`] = a;
+      perCat[c.id] = { avg: a, weight: Number(c.weight) || 0, max: c.max_score || max };
+    });
+    let final = 0;
+    try {
+      final = safeEvalFormula(formula, { daily, monthly, exam, max, ...catVars }, Object.keys(catVars));
+    } catch { final = 0; }
+    return { daily, monthly, exam, final: Math.round(final * 100) / 100, perCat };
+  }
+
+  // Default: if categories exist but no explicit formula uses them, weighted sum
+  if (hasCats) {
+    let total = 0;
+    let totalWeight = 0;
+    const perCat = {};
+    categories.forEach((c) => {
+      const scores = catGradesById[c.id] || [];
+      const a = avg(scores);
+      const catMax = c.max_score || max;
+      const w = Number(c.weight) || 0;
+      perCat[c.id] = { avg: a, weight: w, max: catMax };
+      const pct = catMax > 0 ? (a / catMax) : 0;
+      total += pct * w;
+      totalWeight += w;
+    });
+    const finalPct = totalWeight > 0 ? total / totalWeight : 0;
+    const final = finalPct * max;
+    return { daily, monthly, exam, final: Math.round(final * 100) / 100, perCat };
+  }
+
+  // Legacy daily/monthly/exam formula
   let final = 0;
   try {
     final = formula ? safeEvalFormula(formula, { daily, monthly, exam, max }) : 0;
