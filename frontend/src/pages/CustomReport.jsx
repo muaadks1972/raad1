@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FileText, FileType, Printer, PlayCircle } from "lucide-react";
 import { toast } from "sonner";
+import { stageDisplayName } from "@/lib/stage";
 import { gradeColorClass } from "@/lib/formula";
 import { exportPDF, exportDOCX, printReport } from "@/lib/exportHelpers";
 
@@ -22,7 +23,7 @@ const COLUMN_DEFS = [
   { id: "student_name", label: "اسم الطالب" },
   { id: "student_number", label: "رقم الطالب" },
   { id: "grade_level", label: "المرحلة" },
-  { id: "section", label: "الشعبة" },
+  { id: "section", label: "المرحلة" },
   { id: "subject", label: "المادة" },
   { id: "teacher", label: "المدرس" },
   { id: "category", label: "تصنيف الامتحان" },

@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FileText, FileType, Printer } from "lucide-react";
 import { toast } from "sonner";
+import { stageDisplayName } from "@/lib/stage";
 import { computeFinal, gradeColorClass } from "@/lib/formula";
 import { exportPDF, exportDOCX, printReport } from "@/lib/exportHelpers";
 
@@ -93,7 +94,7 @@ export default function Reports() {
   const title = `تقرير ${section?.name || ""}${selSubject && selSubject !== "all" ? ` - ${subject?.name || ""}` : ""}`;
   const contextLines = [
     section?.grade_level ? `الصف: ${section.grade_level}` : null,
-    section?.name ? `الشعبة: ${section.name}` : null,
+    section?.name ? `المرحلة: ${section.name}` : null,
     subject?.name && selSubject !== "all" ? `المادة: ${subject.name}` : null,
     `تاريخ الطباعة: ${new Date().toLocaleDateString("ar-EG")}`,
   ].filter(Boolean);
@@ -109,14 +110,14 @@ export default function Reports() {
     return `${GRADE_TYPE_LABEL[g.grade_type] || g.grade_type} ${gradeSeq[g.id]}`;
   };
 
-  const headers = ["الطالب", "الرقم", "الشعبة", "المرحلة", "متوسط يومي", "متوسط شهري", "متوسط امتحان", "النهائي"];
+  const headers = ["الطالب", "الرقم", "المرحلة", "المرحلة", "متوسط يومي", "متوسط شهري", "متوسط امتحان", "النهائي"];
   const exportRows = rows.map((r) => {
     const sec = sections.find((x) => x.id === r.student.section_id);
     return [r.student.full_name, r.student.student_number || "", sec?.name || "", r.student.grade_level || sec?.grade_level || "", r.daily.toFixed(1), r.monthly.toFixed(1), r.exam.toFixed(1), r.final.toFixed(2)];
   });
 
   // Detailed report per user request: Student + Grade Level + Section + Category + Grade
-  const detailedHeaders = ["اسم الطالب", "المرحلة", "الشعبة", "المادة", "تصنيف الامتحان", "الدرجة", "التاريخ"];
+  const detailedHeaders = ["اسم الطالب", "المرحلة", "المرحلة", "المادة", "تصنيف الامتحان", "الدرجة", "التاريخ"];
   const detailedRows = grades.map((g) => {
     const st = students.find((s) => s.id === g.student_id);
     const sec = sections.find((x) => x.id === g.section_id);
@@ -137,15 +138,15 @@ export default function Reports() {
     <div data-testid="reports-page">
       <PageHeader
         title="التقارير"
-        description="تقرير طلبة الشعبة مع درجاتهم"
+        description="تقرير طلبة المرحلة مع درجاتهم"
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
         <div>
-          <Label className="text-xs mb-1 block">الشعبة</Label>
+          <Label className="text-xs mb-1 block">المرحلة</Label>
           <Select value={selSection} onValueChange={setSelSection}>
-            <SelectTrigger data-testid="reports-section-select"><SelectValue placeholder="اختر الشعبة" /></SelectTrigger>
-            <SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+            <SelectTrigger data-testid="reports-section-select"><SelectValue placeholder="اختر المرحلة" /></SelectTrigger>
+            <SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{stageDisplayName(s)}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div>
@@ -172,7 +173,7 @@ export default function Reports() {
               <TableRow>
                 <TableHead>الطالب</TableHead>
                 <TableHead>الرقم</TableHead>
-                <TableHead>الشعبة</TableHead>
+                <TableHead>المرحلة</TableHead>
                 <TableHead>المرحلة</TableHead>
                 <TableHead className="text-center">متوسط يومي</TableHead>
                 <TableHead className="text-center">متوسط شهري</TableHead>
@@ -182,7 +183,7 @@ export default function Reports() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.length === 0 && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground py-8">اختر الشعبة لعرض التقرير</TableCell></TableRow>}
+              {rows.length === 0 && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground py-8">اختر المرحلة لعرض التقرير</TableCell></TableRow>}
               {rows.map((r) => {
                 const sec = sections.find((x) => x.id === r.student.section_id);
                 return (
@@ -220,7 +221,7 @@ export default function Reports() {
                   <TableRow>
                     <TableHead>اسم الطالب</TableHead>
                     <TableHead>المرحلة</TableHead>
-                    <TableHead>الشعبة</TableHead>
+                    <TableHead>المرحلة</TableHead>
                     <TableHead>المادة</TableHead>
                     <TableHead>تصنيف الامتحان</TableHead>
                     <TableHead>الدرجة</TableHead>

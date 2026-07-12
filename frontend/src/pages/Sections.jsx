@@ -9,16 +9,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogT
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, Trash2, GraduationCap } from "lucide-react";
 import { toast } from "sonner";
 import ImportExcelButton from "@/components/ImportExcelButton";
 
+// This screen manages "المراحل" (stages/grades). A stage's `name` is the FULL
+// merged label like "الأول متوسط - أ" (grade level + section combined).
 export default function Sections() {
   const [rows, setRows] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ name: "", grade_level: "", teacher_ids: [] });
+  const [form, setForm] = useState({ name: "", teacher_ids: [] });
 
   const load = async () => {
     try {
@@ -28,86 +30,109 @@ export default function Sections() {
   };
   useEffect(() => { load(); }, []);
 
-  const openNew = () => { setEditing(null); setForm({ name: "", grade_level: "", teacher_ids: [] }); setOpen(true); };
-  const openEdit = (s) => { setEditing(s); setForm({ name: s.name, grade_level: s.grade_level || "", teacher_ids: s.teacher_ids || [] }); setOpen(true); };
+  const openNew = () => { setEditing(null); setForm({ name: "", teacher_ids: [] }); setOpen(true); };
+  const openEdit = (s) => { setEditing(s); setForm({ name: displayName(s), teacher_ids: s.teacher_ids || [] }); setOpen(true); };
+
+  const displayName = (s) => {
+    if (!s) return "";
+    // Backward compat: if legacy grade_level exists AND is not already in name, merge them.
+    const gl = (s.grade_level || "").trim();
+    const nm = (s.name || "").trim();
+    if (gl && nm && !nm.includes(gl)) return `${gl} - ${nm}`;
+    return nm || gl;
+  };
+
   const save = async () => {
-    if (!form.name) return toast.error("اسم الشعبة مطلوب");
+    if (!form.name?.trim()) return toast.error("اسم المرحلة مطلوب");
+    // Store the merged label into `name`. Keep grade_level as "" for new records.
+    const payload = { name: form.name.trim(), grade_level: form.name.trim(), teacher_ids: form.teacher_ids };
     try {
-      if (editing) await api.patch(`/sections/${editing.id}`, form);
-      else await api.post("/sections", form);
+      if (editing) await api.patch(`/sections/${editing.id}`, payload);
+      else await api.post("/sections", payload);
       toast.success("تم الحفظ"); setOpen(false); load();
     } catch (e) { toast.error(apiError(e)); }
   };
   const remove = async (id) => {
-    if (!confirm("حذف هذه الشعبة؟")) return;
+    if (!confirm("حذف هذه المرحلة؟")) return;
     try { await api.delete(`/sections/${id}`); toast.success("تم الحذف"); load(); } catch (e) { toast.error(apiError(e)); }
   };
 
   return (
     <div data-testid="sections-page">
       <PageHeader
-        title="الشعب الدراسية"
-        description="إنشاء الشعب وربطها بالمدرسين"
+        title="المراحل الدراسية"
+        description="إنشاء المراحل (الصف + الشعبة في اسم واحد) وربطها بالمدرسين"
         action={
           <>
-            <ImportExcelButton endpoint="/import/sections" label="استيراد Excel" testId="import-sections-button" templateUrl="/templates/sections_template.xlsx" hint="الأعمدة: A=اسم الشعبة, B=المرحلة (اختياري)" onDone={load} />
+            <ImportExcelButton endpoint="/import/sections" label="استيراد Excel" testId="import-sections-button" templateUrl="/templates/sections_template.xlsx" hint="العمود A: اسم المرحلة الكامل (مثال: الأول متوسط - أ)" onDone={load} />
             <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button onClick={openNew} data-testid="add-section-button"><Plus className="h-4 w-4 me-2" />شعبة جديدة</Button>
-            </DialogTrigger>
-            <DialogContent data-testid="section-dialog">
-              <DialogHeader><DialogTitle>{editing ? "تعديل شعبة" : "شعبة جديدة"}</DialogTitle></DialogHeader>
-              <div className="space-y-3">
-                <div><Label>اسم الشعبة</Label><Input data-testid="section-name-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="مثال: الأول متوسط - أ" /></div>
-                <div><Label>الصف</Label><Input data-testid="section-grade-input" value={form.grade_level} onChange={(e) => setForm({ ...form, grade_level: e.target.value })} placeholder="مثال: الأول متوسط" /></div>
-                <div>
-                  <Label className="mb-2 block">المدرسين المرتبطون</Label>
-                  <div className="grid grid-cols-2 gap-2 max-h-48 overflow-auto p-3 rounded-md border border-border">
-                    {teachers.length === 0 && <div className="text-sm text-muted-foreground col-span-2">لا يوجد مدرسون بعد.</div>}
-                    {teachers.map((t) => (
-                      <label key={t.id} className="flex items-center gap-2 cursor-pointer" data-testid={`section-teacher-${t.id}`}>
-                        <Checkbox
-                          checked={form.teacher_ids.includes(t.id)}
-                          onCheckedChange={() => setForm((f) => ({ ...f, teacher_ids: f.teacher_ids.includes(t.id) ? f.teacher_ids.filter((x) => x !== t.id) : [...f.teacher_ids, t.id] }))}
-                        />
-                        <span className="text-sm">{t.full_name}</span>
-                      </label>
-                    ))}
+              <DialogTrigger asChild>
+                <Button onClick={openNew} data-testid="add-section-button"><Plus className="h-4 w-4 me-2" />مرحلة جديدة</Button>
+              </DialogTrigger>
+              <DialogContent data-testid="section-dialog">
+                <DialogHeader><DialogTitle>{editing ? "تعديل مرحلة" : "مرحلة جديدة"}</DialogTitle></DialogHeader>
+                <div className="space-y-3">
+                  <div>
+                    <Label>اسم المرحلة الكامل</Label>
+                    <Input
+                      data-testid="section-name-input"
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      placeholder="مثال: الأول متوسط - أ"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">اكتب الصف والشعبة معاً في نفس الحقل (مثلاً: <span className="font-mono">الثاني متوسط - ب</span>)</p>
+                  </div>
+                  <div>
+                    <Label className="mb-2 block">المدرسين المرتبطون</Label>
+                    <div className="grid grid-cols-2 gap-2 max-h-48 overflow-auto p-3 rounded-md border border-border">
+                      {teachers.length === 0 && <div className="text-sm text-muted-foreground col-span-2">لا يوجد مدرسون بعد.</div>}
+                      {teachers.map((t) => (
+                        <label key={t.id} className="flex items-center gap-2 cursor-pointer" data-testid={`section-teacher-${t.id}`}>
+                          <Checkbox
+                            checked={form.teacher_ids.includes(t.id)}
+                            onCheckedChange={() => setForm((f) => ({ ...f, teacher_ids: f.teacher_ids.includes(t.id) ? f.teacher_ids.filter((x) => x !== t.id) : [...f.teacher_ids, t.id] }))}
+                          />
+                          <span className="text-sm">{t.full_name}</span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
-                <Button onClick={save} data-testid="section-save-button">حفظ</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
+                  <Button onClick={save} data-testid="section-save-button">حفظ</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </>
         }
       />
 
       <Card>
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>الشعبة</TableHead>
-                <TableHead>الصف</TableHead>
-                <TableHead>المدرسين</TableHead>
+                <TableHead>المرحلة</TableHead>
+                <TableHead>المدرسين المرتبطون</TableHead>
                 <TableHead className="text-left">إجراءات</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-8">لا توجد شعب</TableCell></TableRow>}
+              {rows.length === 0 && <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground py-8">لا توجد مراحل</TableCell></TableRow>}
               {rows.map((s) => (
                 <TableRow key={s.id} data-testid={`section-row-${s.id}`}>
-                  <TableCell className="font-medium">{s.name}</TableCell>
-                  <TableCell>{s.grade_level}</TableCell>
+                  <TableCell className="font-medium">
+                    <div className="inline-flex items-center gap-2">
+                      <GraduationCap className="h-4 w-4 text-primary" />
+                      {displayName(s)}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
                       {(s.teacher_ids || []).map((tid) => {
                         const t = teachers.find((x) => x.id === tid);
-                        return t ? <Badge key={tid} variant="secondary">{t.full_name}</Badge> : null;
+                        return t ? <Badge key={tid} variant="secondary" className="font-normal">{t.full_name}</Badge> : null;
                       })}
                     </div>
                   </TableCell>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, apiError } from "@/lib/api";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
+import DbInfoCard from "@/components/DbInfoCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -115,6 +116,10 @@ export default function Settings() {
         <Button onClick={save} disabled={saving} data-testid="settings-save-button">
           <Save className="h-4 w-4 me-2" />{saving ? "جاري الحفظ…" : "حفظ الإعدادات"}
         </Button>
+      </div>
+
+      <div className="mt-6">
+        <DbInfoCard />
       </div>
     </div>
   );

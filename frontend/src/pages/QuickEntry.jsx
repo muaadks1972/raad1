@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { ChevronRight, ChevronLeft, Zap, Save, SkipForward, User } from "lucide-react";
 import { toast } from "sonner";
+import { stageDisplayName } from "@/lib/stage";
 import { computeFinal, gradeColorClass } from "@/lib/formula";
 
 const GRADE_TYPE_OPTIONS = [
@@ -93,7 +94,7 @@ export default function QuickEntry() {
       setScore(""); setNote("");
       setTimeout(() => scoreRef.current?.focus(), 100);
     } else {
-      toast.info("انتهيت من الشعبة!");
+      toast.info("انتهيت من المرحلة!");
     }
   };
   const goPrev = () => {
@@ -148,10 +149,10 @@ export default function QuickEntry() {
       {/* Setup */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         <div>
-          <Label className="text-xs mb-1 block">الشعبة</Label>
+          <Label className="text-xs mb-1 block">المرحلة</Label>
           <Select value={selSection} onValueChange={setSelSection}>
-            <SelectTrigger data-testid="qe-section-select"><SelectValue placeholder="اختر الشعبة" /></SelectTrigger>
-            <SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+            <SelectTrigger data-testid="qe-section-select"><SelectValue placeholder="اختر المرحلة" /></SelectTrigger>
+            <SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{stageDisplayName(s)}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div>
@@ -166,10 +167,10 @@ export default function QuickEntry() {
       {(!selSection || !selSubject) ? (
         <Card><CardContent className="p-10 text-center text-muted-foreground">
           <Zap className="mx-auto h-10 w-10 mb-3 opacity-40" />
-          اختر الشعبة والمادة للبدء
+          اختر المرحلة والمادة للبدء
         </CardContent></Card>
       ) : students.length === 0 ? (
-        <Card><CardContent className="p-10 text-center text-muted-foreground">لا يوجد طلبة في هذه الشعبة</CardContent></Card>
+        <Card><CardContent className="p-10 text-center text-muted-foreground">لا يوجد طلبة في هذه المرحلة</CardContent></Card>
       ) : !student ? null : (
         <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           {/* Progress */}

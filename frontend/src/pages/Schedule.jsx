@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Plus, Trash2, CalendarClock, Pencil } from "lucide-react";
 import { toast } from "sonner";
+import { stageDisplayName } from "@/lib/stage";
 import { useAuth } from "@/lib/auth";
 
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
@@ -133,7 +134,12 @@ export default function Schedule() {
                                 <div className="space-y-0.5">
                                   <div className="font-semibold text-primary text-xs truncate">{subjectName(cell.subject_id) || "—"}</div>
                                   <div className="text-[11px] text-muted-foreground truncate">{sectionName(cell.section_id) || ""}</div>
-                                  {cell.room && <div className="text-[11px] text-muted-foreground">قاعة: {cell.room}</div>}
+                                  {cell.room && <div className="text-[10px] text-muted-foreground">قاعة: {cell.room}</div>}
+                                  {(cell.start_time || cell.end_time) && (
+                                    <div className="text-[10px] text-primary/80 tabular-nums" data-testid={`schedule-time-${dIdx}-${p}`}>
+                                      {cell.start_time || "—"} → {cell.end_time || "—"}
+                                    </div>
+                                  )}
                                 </div>
                               ) : (
                                 <div className="text-muted-foreground/50 text-center pt-4"><Plus className="mx-auto h-4 w-4" /></div>
@@ -145,7 +151,12 @@ export default function Schedule() {
                                 <div className="space-y-0.5">
                                   <div className="font-semibold text-primary text-xs truncate">{subjectName(cell.subject_id) || "—"}</div>
                                   <div className="text-[11px] text-muted-foreground truncate">{sectionName(cell.section_id) || ""}</div>
-                                  {cell.room && <div className="text-[11px] text-muted-foreground">قاعة: {cell.room}</div>}
+                                  {cell.room && <div className="text-[10px] text-muted-foreground">قاعة: {cell.room}</div>}
+                                  {(cell.start_time || cell.end_time) && (
+                                    <div className="text-[10px] text-primary/80 tabular-nums">
+                                      {cell.start_time || "—"} → {cell.end_time || "—"}
+                                    </div>
+                                  )}
                                 </div>
                               ) : null}
                             </div>
@@ -178,10 +189,10 @@ export default function Schedule() {
               </Select>
             </div>
             <div>
-              <Label>الشعبة</Label>
+              <Label>المرحلة</Label>
               <Select value={form.section_id} onValueChange={(v) => setForm({ ...form, section_id: v })}>
-                <SelectTrigger data-testid="schedule-section-select"><SelectValue placeholder="اختر شعبة" /></SelectTrigger>
-                <SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                <SelectTrigger data-testid="schedule-section-select"><SelectValue placeholder="اختر مرحلة" /></SelectTrigger>
+                <SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{stageDisplayName(s)}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="grid grid-cols-3 gap-3">

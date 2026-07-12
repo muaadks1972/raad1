@@ -40,7 +40,8 @@ from auth_utils import (
 # ------------------------------------------------------------------ DB
 mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ["DB_NAME"]]
+DB_NAME = os.environ["DB_NAME"]
+db = client[DB_NAME]
 
 app = FastAPI(title="Grade Report API")
 api = APIRouter(prefix="/api")
@@ -1254,6 +1255,67 @@ async def get_snapshot(sid: str, admin: dict = Depends(require_admin)):
     return doc
 
 
+@api.get("/snapshots/{sid}/search")
+async def search_snapshot(sid: str, q: str = "", admin: dict = Depends(require_admin)):
+    """Search students by name/number in a snapshot and return their grades enriched with subject/section names."""
+    doc = await db.snapshots.find_one({"id": sid})
+    if not doc:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    data = doc.get("data", {}) or {}
+    students = data.get("students", []) or []
+    subjects = data.get("subjects", []) or []
+    sections = data.get("sections", []) or []
+    grades = data.get("grades", []) or []
+    categories = data.get("grade_categories", []) or []
+
+    ql = (q or "").strip().lower()
+    if ql:
+        def match(s):
+            name = (s.get("full_name") or "").lower()
+            num = (s.get("student_number") or "").lower()
+            return ql in name or ql in num
+        matched = [s for s in students if match(s)]
+    else:
+        matched = students[:200]  # cap
+
+    # Build lookup maps
+    sub_map = {s["id"]: s for s in subjects}
+    sec_map = {s["id"]: s for s in sections}
+    cat_map = {c["id"]: c for c in categories}
+
+    results = []
+    for st in matched:
+        st_grades = [g for g in grades if g.get("student_id") == st["id"]]
+        enriched = []
+        for g in st_grades:
+            sub = sub_map.get(g.get("subject_id"), {})
+            sec = sec_map.get(g.get("section_id"), {})
+            cat = cat_map.get(g.get("category_id"), {}) if g.get("category_id") else {}
+            enriched.append({
+                "id": g.get("id"),
+                "subject": sub.get("name", "—"),
+                "section": sec.get("name") or sec.get("grade_level") or "—",
+                "grade_type": g.get("grade_type"),
+                "category": cat.get("name") if cat else None,
+                "score": g.get("score"),
+                "exam_date": g.get("exam_date"),
+                "note": g.get("note") or "",
+            })
+        results.append({
+            "student": {
+                "id": st.get("id"),
+                "full_name": st.get("full_name"),
+                "student_number": st.get("student_number"),
+                "section": (sec_map.get(st.get("section_id"), {}).get("name")
+                            or sec_map.get(st.get("section_id"), {}).get("grade_level")
+                            or "—"),
+            },
+            "grades": enriched,
+            "grades_count": len(enriched),
+        })
+    return {"snapshot_name": doc.get("name"), "count": len(results), "results": results}
+
+
 @api.delete("/snapshots/{sid}")
 async def delete_snapshot(sid: str, admin: dict = Depends(require_admin)):
     await db.snapshots.delete_one({"id": sid})
@@ -1287,6 +1349,39 @@ async def list_threads(user: dict = Depends(current_user)):
     q = {"participant_ids": user["id"]}
     docs = await db.threads.find(q).sort("updated_at", -1).to_list(200)
     return clean_list(docs)
+
+
+@api.get("/system/db-info")
+async def db_info(user: dict = Depends(require_admin)):
+    """Returns metadata about the MongoDB database: name, size, path/host, collection sizes."""
+    stats = await db.command("dbStats")
+    collections = await db.list_collection_names()
+    col_stats = []
+    for c in collections:
+        try:
+            cs = await db.command({"collStats": c})
+            col_stats.append({
+                "name": c,
+                "count": cs.get("count", 0),
+                "size_bytes": cs.get("size", 0),
+                "storage_bytes": cs.get("storageSize", 0),
+            })
+        except Exception:
+            pass
+    col_stats.sort(key=lambda x: x["size_bytes"], reverse=True)
+    from urllib.parse import urlparse
+    parsed = urlparse(mongo_url)
+    host = f"{parsed.hostname}:{parsed.port or 27017}" if parsed.hostname else mongo_url
+    return {
+        "db_name": DB_NAME,
+        "host": host,
+        "size_bytes": stats.get("dataSize", 0),
+        "storage_bytes": stats.get("storageSize", 0),
+        "index_bytes": stats.get("indexSize", 0),
+        "collections_count": stats.get("collections", len(collections)),
+        "objects_count": stats.get("objects", 0),
+        "collections": col_stats,
+    }
 
 
 @api.get("/chat/unread")

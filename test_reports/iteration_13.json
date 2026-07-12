@@ -1,0 +1,71 @@
+{
+  "summary": "Iteration 13 (unified 'المرحلة' refactor) FULL runtime test. Backend: 10/10 pytest pass (1 skipped due to zero students in DB — cannot form partial-name needle). Frontend: all 6 key features verified — /sections title 'المراحل الدراسية' + single section-name-input (no grade-level input, placeholder 'مثال: الأول متوسط - أ') + save works; /students has 4 columns (الاسم/الرقم/المرحلة/إجراءات), only student-section-select (no student-grade-level-select), options show full stage name via stageDisplayName; /grades has NO grades-grade-level-select, section+subject selects present; /schedule renders schedule-time-{d}-{p} correctly (verified with seeded cell '08:00 → 08:45'); /settings shows db-info-card with all 4 tiles (grade_report_db / localhost:27017 / 28.55 KB / 14 collections) + full db-col-* breakdown; /snapshots has search-snapshot-<id> buttons (no old view-snapshot-eye), snapshot-search-dialog opens with snapshot-search-input+snapshot-search-btn, snap-expand-* buttons expand student rows to show grade rows. Regression: TopClock desktop+mobile show time+Arabic date; landing/login/dashboard load; /reports export-pdf+export-docx buttons present. HOWEVER 3 places still use old 'الشعب' terminology (see backend_issues.minor / frontend_issues.ui_bugs).",
+  "assertions_verified": [
+    {"assertion": "GET /api/system/db-info as admin returns 200 with db_name/host/size_bytes/storage_bytes/collections_count/objects_count/collections[{name,count,size_bytes,storage_bytes}]", "result": "PASS"},
+    {"assertion": "GET /api/system/db-info as teacher testqa returns 403", "result": "PASS"},
+    {"assertion": "POST /api/snapshots x2 with unique names + GET /api/snapshots returns list containing both", "result": "PASS"},
+    {"assertion": "GET /api/snapshots/{sid}/search?q= returns {snapshot_name,count,results:[{student:{full_name,student_number,section},grades:[{subject,section,grade_type,category,score,exam_date,note}],grades_count}]}", "result": "PASS (shape correct; count capped at 200 as spec)"},
+    {"assertion": "GET /api/snapshots/{sid}/search?q=<partial> filters correctly", "result": "SKIPPED — DB currently has 0 students so cannot form needle. Empty-q and no-match paths PASS."},
+    {"assertion": "POST /api/sections with unified name 'الأول متوسط - أ' + teacher_ids=[] succeeds", "result": "PASS"},
+    {"assertion": "/sections: title 'المراحل الدراسية', single section-name-input (placeholder 'مثال: الأول متوسط - أ'), NO section-grade-input, save works", "result": "PASS"},
+    {"assertion": "/students: 4 columns (الاسم/الرقم/المرحلة/إجراءات), student-section-select present, student-grade-level-select ABSENT, options show full stage name", "result": "PASS"},
+    {"assertion": "/grades: grades-grade-level-select ABSENT, grades-section-select+grades-subject-select present", "result": "PASS"},
+    {"assertion": "/schedule: schedule-time-{d}-{p} rendered when start/end set (verified seeded cell -> 'schedule-time-0-1' text '08:00 → 08:45')", "result": "PASS"},
+    {"assertion": "/settings: db-info-card renders with db-info-name/host/size/collections tiles + db-col-* rows (14 collections)", "result": "PASS — 'grade_report_db' / 'localhost:27017' / '28.55 KB' / '14'"},
+    {"assertion": "/snapshots: search-snapshot-<id> button replaces old view-snapshot-eye; snapshot-search-dialog opens; snapshot-search-input+snapshot-search-btn present; snap-expand-<sid> buttons expand student rows", "result": "PASS — 7 student rows expanded from existing 'دفعة 2026' snapshot"},
+    {"assertion": "Sidebar link a[href='/sections'] leads to /sections", "result": "PASS (link exists)"},
+    {"assertion": "Sidebar link text is 'المراحل' (per iteration-13 refactor)", "result": "FAIL — sidebar still labeled 'الشعب' (Layout.jsx:23)"},
+    {"assertion": "Dashboard stat card label uses new terminology 'المراحل'", "result": "FAIL — Dashboard.jsx:47 still uses 'الشعب'; Dashboard.jsx:101 quick-link still 'تقارير الشعب'"},
+    {"assertion": "TopClock desktop: top-clock-time + top-clock-date both visible in Arabic", "result": "PASS — '٠٤:٤٣:٠٢ م' / 'الأحد، ١٢ يوليو ٢٠٢٦'"},
+    {"assertion": "TopClock mobile 390x844: both time and date visible", "result": "PASS — '٠٤:٤٣:٠٤ م' / 'الأحد، ١٢ يوليو ٢٠٢٦'"},
+    {"assertion": "Landing page loads with title", "result": "PASS — 'متوسطة كريمة أل البيت — سجل الدرجات'"},
+    {"assertion": "Login flow (Admin/Admin123) redirects to /dashboard", "result": "PASS"},
+    {"assertion": "/reports export-pdf-button + export-docx-button visible", "result": "PASS"}
+  ],
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Sidebar navigation", "issue": "Sidebar link to /sections still labeled 'الشعب' — should be 'المراحل' per iteration-13 refactor. See /app/frontend/src/components/Layout.jsx:23.", "selector": "a[href='/sections']", "priority": "MEDIUM"},
+      {"component": "Dashboard stat card", "issue": "Stat card at /app/frontend/src/pages/Dashboard.jsx:47 uses old 'الشعب' label — should be 'المراحل'.", "selector": "stat card linking to /sections", "priority": "MEDIUM"},
+      {"component": "Dashboard quick link", "issue": "Quick link at Dashboard.jsx:101 text 'تقارير الشعب' — should be 'تقارير المراحل'.", "selector": "[data-testid='quick-link-reports']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "existing seed sections", "issues": ["Existing sections in DB still have legacy naming 'الثالث المنوسط - شعبة أ' (typo 'المنوسط' + still uses 'شعبة'). stageDisplayName renders them correctly (backward compat) — but the terminology 'شعبة' is user-visible in stage options across Students/Grades/Schedule. This is legacy data, not a code bug — but users must rename to align with new 'المرحلة' naming (e.g., 'الثالث متوسط - أ')."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration13_features.py",
+    "/app/test_reports/pytest/iteration13_results.xml"
+  ],
+  "action_items": [
+    "Rename sidebar nav item /sections from 'الشعب' → 'المراحل' in /app/frontend/src/components/Layout.jsx:23",
+    "Rename Dashboard stat card label from 'الشعب' → 'المراحل' in /app/frontend/src/pages/Dashboard.jsx:47",
+    "Rename Dashboard quick-link text from 'تقارير الشعب' → 'تقارير المراحل' in /app/frontend/src/pages/Dashboard.jsx:101",
+    "(Optional data-migration) Rename existing sections to remove 'شعبة' prefix — e.g., 'الأول متوسط - شعبة أ' → 'الأول متوسط - أ' to fully match new naming spec. Also fix typo 'الثالث المنوسط' → 'الثالث متوسط' in seed data."
+  ],
+  "critical_code_review_comments": [
+    "server.py /api/system/db-info correctly handles urlparse for host derivation and gracefully skips failing collStats calls.",
+    "server.py /api/snapshots/{sid}/search cap of 200 for empty-q results is enforced; grade enrichment via sub_map/sec_map/cat_map lookup is clean.",
+    "server.py /api/system/db-info route defined AFTER /snapshots endpoints — route order is fine because FastAPI matches literal paths first (no conflict).",
+    "Sections.jsx save payload sends grade_level = form.name (both fields set to the merged label) — good backward compatibility with any external consumers of grade_level.",
+    "stageDisplayName in /app/frontend/src/lib/stage.js correctly detects legacy split records (gl && nm && !nm.includes(gl)) and returns merged label; new records fall through to nm only. Well-designed.",
+    "DbInfoCard.jsx humanBytes helper handles null gracefully; refresh button + loading state present.",
+    "Snapshots.jsx uses Fragment correctly for the expandable rows and stops re-renders via the expanded state map keyed by student.id."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration13_features.py (new — 11 test cases, 10 pass + 1 skip)",
+    "/app/test_reports/pytest/iteration13_results.xml (new)",
+    "/app/test_reports/iteration_13.json (new)"
+  ],
+  "success_rate": {"backend": "100% (10 pass / 1 skip due to zero-students precondition)", "frontend": "17/20 feature assertions PASS; 3 assertions FAIL (all related to remaining old 'الشعب' terminology in Sidebar + Dashboard — refactor was incomplete for these 3 spots)"},
+  "test_credentials": "Admin/Admin123 (admin) — WORKS. testqa/Test1234 (teacher) — WORKS.",
+  "seed_data_creation": "Temporarily created & then DELETED via API/UI: section 'TEST_QA_Stage - أ', snapshots 'TEST_QA_Snapshot'/'TEST_QA_Snapshot_2'/'TEST_QA_UI_Snapshot', schedule cell (day=0/period=1, 08:00→08:45). All test data cleaned up. Existing snapshot 'دفعة 2026' (7 students, 14 grades) was NOT touched — remains for future testing.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All iteration-13 CORE features verified working: /api/system/db-info, /api/snapshots/{sid}/search, unified section name field, Students merged stage column, Grades filter merger, Schedule time display, DbInfoCard in Settings, Snapshot search dialog with expandable grades. Only 3 remaining spots use old 'الشعب' terminology (sidebar nav + 2 places in Dashboard.jsx). Backend has 0 students at time of test — partial-name snapshot search couldn't be exercised, but empty-q and no-match paths verified. Existing 'دفعة 2026' snapshot has 7 students / 14 grades if search needs richer verification later.",
+  "rca of the issue": "Old 'الشعب' terminology still present in: (1) /app/frontend/src/components/Layout.jsx:23 sidebar nav item — main agent's refactor missed the sidebar label, (2) /app/frontend/src/pages/Dashboard.jsx:47 stat-card label, (3) /app/frontend/src/pages/Dashboard.jsx:101 quick-link 'تقارير الشعب'. Fix: string replace 'الشعب' → 'المراحل' at these 3 lines (and 'تقارير الشعب' → 'تقارير المراحل' for the quick link). No functional impact — pure label text."
+}

@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Pencil, Trash2, Upload, ArrowRightLeft } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
+import { stageDisplayName } from "@/lib/stage";
 
 export default function Students() {
   const { user } = useAuth();
@@ -61,7 +62,7 @@ export default function Students() {
   const doImport = async () => {
     const f = fileRef.current?.files?.[0];
     if (!f) return toast.error("اختر ملف Excel");
-    if (!importSection) return toast.error("اختر الشعبة");
+    if (!importSection) return toast.error("اختر المرحلة");
     const fd = new FormData();
     fd.append("file", f);
     fd.append("section_id", importSection);
@@ -73,13 +74,13 @@ export default function Students() {
     } catch (e) { toast.error(apiError(e)); }
   };
 
-  const sectionName = (id) => sections.find((s) => s.id === id)?.name || "—";
+  const sectionName = (id) => stageDisplayName(sections.find((s) => s.id === id));
 
   return (
     <div data-testid="students-page">
       <PageHeader
         title="الطلبة"
-        description="إدارة الطلبة، نقلهم بين الشعب، واستيراد قوائم من Excel"
+        description="إدارة الطلبة، نقلهم بين المراحل، واستيراد قوائم من Excel"
         action={
           <div className="flex flex-wrap gap-2">
             <Dialog open={importOpen} onOpenChange={setImportOpen}>
@@ -90,11 +91,11 @@ export default function Students() {
                   <DialogHeader><DialogTitle>استيراد الطلبة من Excel</DialogTitle></DialogHeader>
                   <div className="space-y-3">
                     <div>
-                      <Label>الشعبة</Label>
+                      <Label>المرحلة</Label>
                       <Select value={importSection} onValueChange={setImportSection}>
-                        <SelectTrigger data-testid="import-section-select"><SelectValue placeholder="اختر الشعبة" /></SelectTrigger>
+                        <SelectTrigger data-testid="import-section-select"><SelectValue placeholder="اختر المرحلة" /></SelectTrigger>
                         <SelectContent>
-                          {sections.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                          {sections.map((s) => <SelectItem key={s.id} value={s.id}>{stageDisplayName(s)}</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </div>
@@ -118,22 +119,12 @@ export default function Students() {
                 <DialogHeader><DialogTitle>{editing ? "تعديل طالب" : "طالب جديد"}</DialogTitle></DialogHeader>
                 <div className="space-y-3">
                   <div><Label>الاسم</Label><Input data-testid="student-name-input" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div><Label>رقم الطالب</Label><Input data-testid="student-number-input" value={form.student_number} onChange={(e) => setForm({ ...form, student_number: e.target.value })} /></div>
-                    <div><Label>المرحلة</Label>
-                      <Select value={form.grade_level} onValueChange={(v) => setForm({ ...form, grade_level: v })}>
-                        <SelectTrigger data-testid="student-grade-level-input"><SelectValue placeholder="اختر المرحلة" /></SelectTrigger>
-                        <SelectContent>
-                          {GRADE_LEVELS.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
+                  <div><Label>رقم الطالب</Label><Input data-testid="student-number-input" value={form.student_number} onChange={(e) => setForm({ ...form, student_number: e.target.value })} /></div>
                   <div>
-                    <Label>الشعبة</Label>
+                    <Label>المرحلة</Label>
                     <Select value={form.section_id} onValueChange={(v) => setForm({ ...form, section_id: v })}>
-                      <SelectTrigger data-testid="student-section-select"><SelectValue placeholder="اختر الشعبة" /></SelectTrigger>
-                      <SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                      <SelectTrigger data-testid="student-section-select"><SelectValue placeholder="اختر المرحلة" /></SelectTrigger>
+                      <SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{stageDisplayName(s)}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                 </div>
@@ -148,12 +139,12 @@ export default function Students() {
       />
 
       <div className="flex items-center gap-3 mb-4">
-        <Label className="text-sm">تصفية بالشعبة:</Label>
+        <Label className="text-sm">تصفية بالمرحلة:</Label>
         <Select value={selSection} onValueChange={setSelSection}>
           <SelectTrigger className="w-64" data-testid="filter-section-select"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">جميع الشعب</SelectItem>
-            {sections.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+            <SelectItem value="all">جميع المراحل</SelectItem>
+            {sections.map((s) => <SelectItem key={s.id} value={s.id}>{stageDisplayName(s)}</SelectItem>)}
           </SelectContent>
         </Select>
         <div className="text-sm text-muted-foreground">العدد: <span className="font-bold text-foreground">{rows.length}</span></div>
@@ -167,21 +158,19 @@ export default function Students() {
                 <TableHead>الاسم</TableHead>
                 <TableHead>الرقم</TableHead>
                 <TableHead>المرحلة</TableHead>
-                <TableHead>الشعبة</TableHead>
                 <TableHead className="text-left">إجراءات</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">لا يوجد طلبة</TableCell></TableRow>}
+              {rows.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-8">لا يوجد طلبة</TableCell></TableRow>}
               {rows.map((s) => (
                 <TableRow key={s.id} data-testid={`student-row-${s.id}`}>
                   <TableCell className="font-medium">{s.full_name}</TableCell>
                   <TableCell className="tabular-nums">{s.student_number || "—"}</TableCell>
-                  <TableCell>{s.grade_level || "—"}</TableCell>
                   <TableCell>
                     <Select value={s.section_id || ""} onValueChange={(v) => moveStudent(s, v)}>
-                      <SelectTrigger className="w-48 h-8" data-testid={`move-student-${s.id}`}><SelectValue placeholder="—">{sectionName(s.section_id)}</SelectValue></SelectTrigger>
-                      <SelectContent>{sections.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
+                      <SelectTrigger className="w-56 h-8" data-testid={`move-student-${s.id}`}><SelectValue placeholder="—">{sectionName(s.section_id)}</SelectValue></SelectTrigger>
+                      <SelectContent>{sections.map((x) => <SelectItem key={x.id} value={x.id}>{stageDisplayName(x)}</SelectItem>)}</SelectContent>
                     </Select>
                   </TableCell>
                   <TableCell className="text-left">

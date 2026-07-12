@@ -126,7 +126,7 @@ function Hero() {
               </div>
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-xs text-muted-foreground">الصف الثاني · شعبة أ</div>
+                  <div className="text-xs text-muted-foreground">الصف الثاني · مرحلة أ</div>
                   <div className="font-display text-lg font-bold">تقرير الرياضيات</div>
                 </div>
                 <div className="text-xs text-primary font-mono">٤٢ طالب</div>

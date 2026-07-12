@@ -15,6 +15,7 @@ import { Plus, AlertTriangle, X, Pencil, Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { computeFinal, gradeColorClass } from "@/lib/formula";
+import { stageDisplayName } from "@/lib/stage";
 
 const GRADE_TYPE_LABEL = { daily: "يومي", monthly: "شهري", exam: "امتحان" };
 
@@ -28,7 +29,6 @@ export default function Grades() {
   const [categories, setCategories] = useState([]);
   const [selSection, setSelSection] = useState("");
   const [selSubject, setSelSubject] = useState("");
-  const [selGradeLevel, setSelGradeLevel] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [addOpen, setAddOpen] = useState(false);
@@ -68,24 +68,7 @@ export default function Grades() {
       .catch((e) => toast.error(apiError(e)));
   }, [selSection, selSubject, dateFrom, dateTo]);
 
-  // Distinct grade levels from sections (for the الصف filter)
-  const gradeLevels = useMemo(() => {
-    const set = new Set(sections.map((s) => s.grade_level).filter(Boolean));
-    return Array.from(set);
-  }, [sections]);
-
-  // Reset section when grade level changes if current section doesn't belong
-  useEffect(() => {
-    if (!selGradeLevel) return;
-    const sec = sections.find((s) => s.id === selSection);
-    if (sec && sec.grade_level !== selGradeLevel) setSelSection("");
-  }, [selGradeLevel, sections, selSection]);
-
-  const visibleSections = useMemo(() => {
-    if (!selGradeLevel) return sections;
-    return sections.filter((s) => s.grade_level === selGradeLevel);
-  }, [sections, selGradeLevel]);
-
+  // Merged-stage model: `section.name` now already contains grade + section together.
   const subject = subjects.find((s) => s.id === selSubject);
   const formula = formulas.find((f) => f.subject_id === selSubject && (user.role === "admin" || f.teacher_id === user.id));
   const thresholds = formula?.thresholds || subject?.color_thresholds;
@@ -210,26 +193,16 @@ export default function Grades() {
     <div data-testid="grades-page">
       <PageHeader
         title="سجل الدرجات"
-        description="اختر الشعبة والمادة لإدارة درجات الطلبة"
+        description="اختر المرحلة والمادة لإدارة درجات الطلبة"
       />
 
       {/* Filters */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mb-4">
         <div>
-          <Label className="text-xs mb-1 block">الصف (المرحلة)</Label>
-          <Select value={selGradeLevel} onValueChange={(v) => setSelGradeLevel(v === "__all__" ? "" : v)}>
-            <SelectTrigger data-testid="grades-grade-level-select"><SelectValue placeholder="الكل" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">كل الصفوف</SelectItem>
-              {gradeLevels.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
-          <Label className="text-xs mb-1 block">الشعبة</Label>
+          <Label className="text-xs mb-1 block">المرحلة</Label>
           <Select value={selSection} onValueChange={setSelSection}>
-            <SelectTrigger data-testid="grades-section-select"><SelectValue placeholder="اختر الشعبة" /></SelectTrigger>
-            <SelectContent>{visibleSections.map((s) => <SelectItem key={s.id} value={s.id}>{s.name} {s.grade_level ? `— ${s.grade_level}` : ""}</SelectItem>)}</SelectContent>
+            <SelectTrigger data-testid="grades-section-select"><SelectValue placeholder="اختر المرحلة" /></SelectTrigger>
+            <SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{stageDisplayName(s)}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div>
@@ -258,9 +231,7 @@ export default function Grades() {
         <Card className="mb-4 border-primary/20 bg-primary/5" data-testid="grades-context-card">
           <CardContent className="p-4 space-y-3 text-sm">
             <div className="flex flex-wrap items-center gap-4">
-              <div><span className="text-muted-foreground">الصف:</span> <span className="font-semibold">{sections.find((s) => s.id === selSection)?.grade_level || "—"}</span></div>
-              <div className="opacity-30">|</div>
-              <div><span className="text-muted-foreground">الشعبة:</span> <span className="font-semibold">{sections.find((s) => s.id === selSection)?.name}</span></div>
+              <div><span className="text-muted-foreground">المرحلة:</span> <span className="font-semibold">{stageDisplayName(sections.find((s) => s.id === selSection))}</span></div>
               <div className="opacity-30">|</div>
               <div><span className="text-muted-foreground">المادة:</span> <span className="font-semibold">{subjects.find((s) => s.id === selSubject)?.name}</span></div>
               <div className="opacity-30">|</div>
@@ -333,9 +304,9 @@ export default function Grades() {
             </TableHeader>
             <TableBody>
               {!selSection || !selSubject ? (
-                <TableRow><TableCell colSpan={categories.length > 0 ? categories.length + 3 : 6} className="text-center text-muted-foreground py-8">اختر الشعبة والمادة للبدء</TableCell></TableRow>
+                <TableRow><TableCell colSpan={categories.length > 0 ? categories.length + 3 : 6} className="text-center text-muted-foreground py-8">اختر المرحلة والمادة للبدء</TableCell></TableRow>
               ) : perStudent.length === 0 ? (
-                <TableRow><TableCell colSpan={categories.length > 0 ? categories.length + 3 : 6} className="text-center text-muted-foreground py-8">لا يوجد طلبة في الشعبة</TableCell></TableRow>
+                <TableRow><TableCell colSpan={categories.length > 0 ? categories.length + 3 : 6} className="text-center text-muted-foreground py-8">لا يوجد طلبة في المرحلة</TableCell></TableRow>
               ) : (
                 perStudent.map(({ student, grades }) => {
                   const c = computeFinal(grades, formula?.formula || "(daily+monthly+exam)/3", thresholds, maxScore, categories);
