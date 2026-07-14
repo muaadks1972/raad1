@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}النسخ الاحتياطي والاستعادة{% endblock %}
+{% block content %}
+<div class="page-header"><h3>النسخ الاحتياطي والاستعادة</h3><p>النسخة الاحتياطية تشمل قاعدة البيانات وملفات PDF.</p></div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+    <h5>تحميل نسخة احتياطية</h5>
+    <p class="text-muted">سيتم إنشاء ملف ZIP وتحميله إلى جهازك.</p>
+    <form method="post"><input type="hidden" name="action" value="backup"><button class="btn btn-primary">تحميل نسخة احتياطية</button></form>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+    <h5 class="text-danger">استعادة نسخة احتياطية</h5>
+    <div class="alert alert-danger">سيتم استبدال جميع البيانات الحالية ببيانات النسخة الاحتياطية، ولا يمكن التراجع عن العملية بعد التنفيذ.</div>
+    <form method="post" enctype="multipart/form-data" class="row g-2">
+      <input type="hidden" name="action" value="restore">
+      <div class="col-12"><input class="form-control" type="file" name="backup_file" accept=".zip" required></div>
+      <div class="col-12"><label class="form-label">اكتب YES للتأكيد</label><input class="form-control" name="confirm_restore" required></div>
+      <div class="col-12"><button class="btn btn-danger">استعادة واستبدال البيانات</button></div>
+    </form>
+  </div></div></div>
+</div>
+{% endblock %}

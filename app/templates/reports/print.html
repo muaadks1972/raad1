@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>{{ report_title }}</title>
+  <style>
+    body{font-family:Arial,'Tahoma',sans-serif;margin:24px;color:#111827;direction:rtl} .header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #111827;padding-bottom:12px;margin-bottom:14px}.company h2{margin:0 0 4px;font-size:20px}.company div{font-size:12px;color:#4b5563}.title{text-align:center;margin:18px 0}.summary{display:flex;gap:10px;margin:12px 0}.summary div{border:1px solid #d1d5db;border-radius:8px;padding:8px 12px;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #d1d5db;padding:7px;vertical-align:top}th{background:#1f2937;color:white}.meta{font-size:12px;color:#4b5563;margin-bottom:10px}.actions{margin-bottom:14px}@media print{.actions{display:none}body{margin:10mm}th{background:#1f2937!important;color:white!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  </style>
+</head>
+<body>
+  <div class="actions"><button onclick="window.print()">طباعة / حفظ PDF</button></div>
+  <div class="header">
+    <div class="company">
+      <h2>{{ company_settings.company_name_ar if company_settings and company_settings.company_name_ar else 'نظام إدارة شكاوى الموظفين' }}</h2>
+      <div>{{ company_settings.company_name_en if company_settings and company_settings.company_name_en else '' }}</div>
+      <div>{{ company_settings.phone if company_settings and company_settings.phone else '' }} {{ ' - ' if company_settings and company_settings.email and company_settings.phone else '' }} {{ company_settings.email if company_settings and company_settings.email else '' }}</div>
+    </div>
+    <div class="meta">تاريخ الطباعة: {{ generated_at }}<br>المستخدم: {{ generated_by }}</div>
+  </div>
+  <div class="title">
+    <h1>{{ report_title }}</h1>
+    <div>الفترة: من {{ date_from }} إلى {{ date_to }}</div>
+  </div>
+  <div class="summary">
+    <div>إجمالي الشكاوى: {{ summary.total }}</div>
+    <div>المنجزة: {{ summary.completed }}</div>
+    <div>غير المنجزة: {{ summary.pending }}</div>
+  </div>
+  <table>
+    <thead><tr>{% for field in selected_fields %}<th>{{ field_labels[field] }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for complaint in complaints %}
+      <tr>{% for field in selected_fields %}<td>{{ complaint_value(complaint, field) }}</td>{% endfor %}</tr>
+      {% else %}
+      <tr><td colspan="{{ selected_fields|length }}" style="text-align:center">لا توجد بيانات</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <script>window.addEventListener('load', () => setTimeout(() => window.print(), 400));</script>
+</body>
+</html>

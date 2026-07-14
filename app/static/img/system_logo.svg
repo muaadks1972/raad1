@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="نظام إدارة شكاوى الموظفين">
+  <defs>
+    <linearGradient id="g" x1="18" y1="12" x2="108" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="0.55" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#16a34a"/>
+    </linearGradient>
+  </defs>
+  <rect x="18" y="12" width="92" height="104" rx="24" fill="url(#g)"/>
+  <path d="M42 35h44M42 53h44M42 71h27" stroke="white" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="86" cy="82" r="20" fill="#0f172a" opacity=".22"/>
+  <path d="M77 82l7 7 15-17" fill="none" stroke="white" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M30 18h68" stroke="white" stroke-width="6" stroke-linecap="round" opacity=".45"/>
+</svg>

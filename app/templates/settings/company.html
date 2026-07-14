@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}هوية الشركة{% endblock %}
+{% block content %}
+<div class="page-header"><h3>هوية الشركة</h3><p>تظهر هذه البيانات في الهيدر والتقارير وواجهة النظام.</p></div>
+<div class="card"><div class="card-body">
+<form method="post" enctype="multipart/form-data" class="row g-3">
+  <div class="col-md-6"><label class="form-label">اسم الشركة بالعربية</label><input class="form-control" name="company_name_ar" value="{{ company.company_name_ar or '' }}"></div>
+  <div class="col-md-6"><label class="form-label">اسم الشركة بالإنجليزية</label><input class="form-control" name="company_name_en" value="{{ company.company_name_en or '' }}"></div>
+  <div class="col-md-4"><label class="form-label">الاختصار</label><input class="form-control" name="abbreviation" value="{{ company.abbreviation or '' }}"></div>
+  <div class="col-md-4"><label class="form-label">الهاتف</label><input class="form-control" name="phone" value="{{ company.phone or '' }}"></div>
+  <div class="col-md-4"><label class="form-label">البريد الإلكتروني</label><input class="form-control" name="email" value="{{ company.email or '' }}"></div>
+  <div class="col-md-6"><label class="form-label">الموقع الإلكتروني</label><input class="form-control" name="website" value="{{ company.website or '' }}"></div>
+  <div class="col-md-6"><label class="form-label">العنوان</label><input class="form-control" name="address" value="{{ company.address or '' }}"></div>
+  <div class="col-md-6"><label class="form-label">شعار الشركة</label><input class="form-control" type="file" name="logo" accept=".png,.jpg,.jpeg,.webp"><div class="form-text">اختياري: PNG أو JPG أو WEBP — سيتم تحويل الخلفية البيضاء إلى شفافة تلقائياً.</div></div>
+  <div class="col-md-6 d-flex align-items-end">
+    {% if company.logo_path %}<img src="{{ url_for('static', filename=company.logo_path) }}" class="company-logo-preview">{% else %}<span class="text-muted">لا يوجد شعار مرفوع.</span>{% endif %}
+  </div>
+  <div class="col-12"><button class="btn btn-primary">حفظ الهوية</button></div>
+</form>
+</div></div>
+{% endblock %}

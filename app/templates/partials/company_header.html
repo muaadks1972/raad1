@@ -1,0 +1,24 @@
+<header class="company-header">
+  <div class="company-header-main">
+    <div class="company-logo-box">
+      {% if company_settings and company_settings.logo_path %}
+        <img src="{{ url_for('static', filename=company_settings.logo_path) }}" alt="شعار الشركة">
+      {% else %}
+        <span>ش</span>
+      {% endif %}
+    </div>
+    <div>
+      <div class="company-name-ar">
+        {{ company_settings.company_name_ar if company_settings and company_settings.company_name_ar else 'هوية الشركة غير مضافة' }}
+      </div>
+      <div class="company-name-en">
+        {{ company_settings.company_name_en if company_settings and company_settings.company_name_en else 'Company identity will appear here after settings are completed' }}
+      </div>
+    </div>
+  </div>
+  <div class="company-header-meta">
+    {% if company_settings and company_settings.abbreviation %}<span>{{ company_settings.abbreviation }}</span>{% endif %}
+    {% if company_settings and company_settings.phone %}<span>{{ company_settings.phone }}</span>{% endif %}
+    {% if company_settings and company_settings.email %}<span>{{ company_settings.email }}</span>{% endif %}
+  </div>
+</header>

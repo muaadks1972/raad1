@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block title %}البحث الذكي{% endblock %}
+{% block content %}
+<div class="page-header"><h3>البحث الذكي</h3><p>ابحث برقم الشكوى أو اسم الموظف أو الرقم الوظيفي أو عنوان الشكوى.</p></div>
+<div class="card mb-3"><div class="card-body"><form class="row g-2"><div class="col-md-10"><input class="form-control" name="q" value="{{ q }}" placeholder="اكتب عبارة البحث..."></div><div class="col-md-2"><button class="btn btn-primary w-100">بحث</button></div></form></div></div>
+<div class="card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>النوع</th><th>العنوان</th><th>تفاصيل</th><th>فتح</th></tr></thead><tbody>{% for r in results %}<tr><td><span class="badge text-bg-light">{{ r.type }}</span></td><td>{{ r.title }}</td><td>{{ r.subtitle }}</td><td><a class="btn btn-sm btn-outline-primary" href="{{ r.url }}">فتح</a></td></tr>{% else %}<tr><td colspan="4" class="text-center text-muted py-4">لا توجد نتائج.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

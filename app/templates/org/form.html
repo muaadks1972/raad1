@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'تعديل جهة' if unit else 'إضافة جهة' }}{% endblock %}
+{% block content %}
+<div class="page-header"><h3>{{ 'تعديل جهة تنظيمية' if unit else 'إضافة جهة تنظيمية' }}</h3></div>
+<div class="card"><div class="card-body"><form method="post" class="row g-3">
+  <div class="col-md-6"><label class="form-label">اسم الجهة</label><input class="form-control" name="name" required value="{{ unit.name if unit else '' }}"></div>
+  <div class="col-md-6"><label class="form-label">الجهة الأعلى</label><select class="form-select" name="parent_id"><option value="">بدون - مستوى رئيسي</option>{% for p in parents %}<option value="{{ p.id }}" {% if unit and unit.parent_id == p.id %}selected{% endif %}>{{ p.full_path() }}</option>{% endfor %}</select></div>
+  <div class="col-md-6 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_active" id="active" {% if not unit or unit.is_active %}checked{% endif %}><label class="form-check-label" for="active">فعال</label></div></div>
+  <div class="col-12"><button class="btn btn-primary">حفظ</button><a class="btn btn-secondary" href="{{ url_for('org.index') }}">رجوع</a></div>
+</form></div></div>
+{% endblock %}

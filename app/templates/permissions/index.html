@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}مجموعات الصلاحيات{% endblock %}
+{% block content %}
+<div class="page-header"><h3>مجموعات الصلاحيات</h3><p>المستخدم يحصل على مجموع صلاحيات كل المجموعات المرتبط بها.</p></div>
+<div class="row g-3">{% for group in groups %}<div class="col-md-6"><div class="card h-100"><div class="card-body"><h5>{{ group.name }}</h5><p class="text-muted">{{ group.description or '' }}</p><div class="mb-3">{% for perm in group.permissions[:8] %}<span class="badge text-bg-light mb-1">{{ perm.name }}</span> {% endfor %}{% if group.permissions|length > 8 %}<span class="badge bg-secondary">+{{ group.permissions|length - 8 }}</span>{% endif %}</div>{% if group.name == 'مسؤول النظام' %}<span class="badge bg-success">صلاحيات كاملة تلقائياً</span>{% else %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('permissions.edit', group_id=group.id) }}">تعديل الصلاحيات</a>{% endif %}</div></div></div>{% endfor %}</div>
+{% endblock %}

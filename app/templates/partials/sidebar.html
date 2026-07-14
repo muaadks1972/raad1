@@ -1,0 +1,45 @@
+<aside class="sidebar">
+  <div class="brand">
+    <img class="brand-logo-img" src="{{ url_for('static', filename='img/system_logo.svg') }}" alt="شعار النظام">
+    <div>
+      <strong>نظام إدارة</strong><br><span>شكاوى الموظفين</span>
+    </div>
+  </div>
+  <nav class="nav flex-column sidebar-nav">
+    <a class="nav-link" href="{{ url_for('main.dashboard') }}"><span class="nav-icon">⌂</span><span>لوحة التحكم</span></a>
+    <a class="nav-link" href="{{ url_for('complaints.index') }}"><span class="nav-icon">☰</span><span>الشكاوى</span></a>
+    <a class="nav-link" href="{{ url_for('complaints.create') }}"><span class="nav-icon">＋</span><span>إضافة شكوى</span></a>
+    <a class="nav-link" href="{{ url_for('employees.index') }}"><span class="nav-icon">👥</span><span>الموظفون</span></a>
+    <a class="nav-link" href="{{ url_for('reports.index') }}"><span class="nav-icon">▣</span><span>التقارير</span></a>
+    <a class="nav-link" href="{{ url_for('org.index') }}"><span class="nav-icon">☷</span><span>الهيكل التنظيمي</span></a>
+
+    {% set settings_open = request.endpoint and (request.endpoint.startswith('users.') or request.endpoint.startswith('permissions.') or request.endpoint.startswith('settings.')) %}
+    <details class="settings-group" {% if settings_open %}open{% endif %}>
+      <summary class="nav-link settings-summary">
+        <span class="nav-icon">⚙</span><span>الإعدادات</span><span class="settings-arrow">▾</span>
+      </summary>
+      <div class="settings-submenu" aria-label="قائمة الإعدادات">
+        <a class="nav-link sub-link" href="{{ url_for('users.index') }}"><span class="nav-icon">👤</span><span>المستخدمون</span></a>
+        <a class="nav-link sub-link" href="{{ url_for('permissions.index') }}"><span class="nav-icon">🔐</span><span>مجموعات الصلاحيات</span></a>
+        <a class="nav-link sub-link" href="{{ url_for('settings.company_identity') }}"><span class="nav-icon">🏢</span><span>هوية الشركة</span></a>
+        <a class="nav-link sub-link" href="{{ url_for('settings.backup_restore') }}"><span class="nav-icon">💾</span><span>النسخ الاحتياطي</span></a>
+        <a class="nav-link sub-link" href="{{ url_for('settings.change_password') }}"><span class="nav-icon">🔑</span><span>تغيير كلمة المرور</span></a>
+      </div>
+    </details>
+
+    <a class="nav-link text-warning" href="{{ url_for('auth.logout') }}"><span class="nav-icon">⇦</span><span>تسجيل الخروج</span></a>
+  </nav>
+  <div class="sidebar-user" id="sidebarUserInfo">
+    <div class="small">المستخدم الحالي</div>
+    <strong>{{ g.user.full_name }}</strong>
+    <div class="groups" aria-label="مجموعات الصلاحيات">
+      {% if g.user.is_system_designer %}
+        <span>مسؤول النظام</span>
+      {% elif g.user.groups %}
+        {% for group in g.user.groups %}<span>{{ group.name }}</span>{% endfor %}
+      {% else %}
+        <span>بدون مجموعة</span>
+      {% endif %}
+    </div>
+  </div>
+</aside>

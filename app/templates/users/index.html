@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}المستخدمون{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center"><div><h3>المستخدمون</h3><p>إدارة مستخدمي النظام</p></div><a class="btn btn-primary" href="{{ url_for('users.create') }}">إضافة مستخدم</a></div>
+<div class="card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>#</th><th>الاسم الكامل</th><th>اسم المستخدم</th><th>الحالة</th><th>المجموعات</th><th>إجراءات</th></tr></thead><tbody>{% for user in users %}<tr><td>{{ user.id }}</td><td>{{ user.full_name }}</td><td>{{ user.username }}</td><td>{% if user.is_active %}<span class="badge bg-success">فعال</span>{% else %}<span class="badge bg-secondary">غير فعال</span>{% endif %}</td><td>{% for group in user.groups %}<span class="badge text-bg-light">{{ group.name }}</span> {% endfor %}</td><td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('users.edit', user_id=user.id) }}">تعديل</a>{% if not user.is_system_designer %}<form class="d-inline" method="post" action="{{ url_for('users.delete', user_id=user.id) }}" onsubmit="return confirm('تأكيد حذف المستخدم؟')"><button class="btn btn-sm btn-outline-danger">حذف</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

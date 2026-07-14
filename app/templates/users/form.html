@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'تعديل مستخدم' if user else 'إضافة مستخدم' }}{% endblock %}
+{% block content %}
+<div class="page-header"><h3>{{ 'تعديل مستخدم' if user else 'إضافة مستخدم' }}</h3></div>
+<div class="card"><div class="card-body"><form method="post" class="row g-3">
+  <div class="col-md-6"><label class="form-label">الاسم الكامل</label><input class="form-control" name="full_name" required value="{{ user.full_name if user else '' }}"></div>
+  <div class="col-md-6"><label class="form-label">اسم المستخدم</label><input class="form-control" name="username" required value="{{ user.username if user else '' }}" {% if user %}readonly{% endif %}></div>
+  <div class="col-md-6"><label class="form-label">كلمة المرور {% if user %}<small class="text-muted">اتركها فارغة بدون تغيير</small>{% endif %}</label><input class="form-control" name="password" type="password" {% if not user %}required{% endif %}></div>
+  {% if not user or not user.is_system_designer %}
+  <div class="col-md-6 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_active" id="active" {% if not user or user.is_active %}checked{% endif %}><label class="form-check-label" for="active">فعال</label></div></div>
+  <div class="col-12"><label class="form-label">مجموعات الصلاحيات</label><div class="row">{% for group in groups %}<div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="groups" value="{{ group.id }}" {% if user and group in user.groups %}checked{% endif %}> {{ group.name }}</label></div>{% endfor %}</div></div>
+  {% else %}
+  <div class="col-md-6 d-flex align-items-end"><span class="badge bg-success">مسؤول النظام فعال دائماً</span></div>
+  <div class="col-12"><div class="alert alert-info mb-0">مسؤول النظام يمتلك جميع الصلاحيات تلقائياً، لذلك لا تظهر له خيارات تعديل الصلاحيات أو التعطيل.</div></div>
+  {% endif %}
+  <div class="col-12"><button class="btn btn-primary">حفظ</button><a class="btn btn-secondary" href="{{ url_for('users.index') }}">رجوع</a></div>
+</form></div></div>
+{% endblock %}

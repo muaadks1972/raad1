@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}تعديل مجموعة صلاحيات{% endblock %}
+{% block content %}
+<div class="page-header"><h3>تعديل مجموعة: {{ group.name }}</h3></div>
+<div class="card"><div class="card-body"><form method="post">
+<label class="form-label">الوصف</label><input class="form-control mb-3" name="description" value="{{ group.description or '' }}">
+<div class="row g-2">{% for perm in permissions %}<div class="col-md-4"><label class="permission-item"><input class="form-check-input" type="checkbox" name="permissions" value="{{ perm.id }}" {% if perm in group.permissions %}checked{% endif %}> <strong>{{ perm.name }}</strong><br><small>{{ perm.module }}</small></label></div>{% endfor %}</div>
+<div class="mt-4"><button class="btn btn-primary">حفظ</button><a class="btn btn-secondary" href="{{ url_for('permissions.index') }}">رجوع</a></div>
+</form></div></div>
+{% endblock %}

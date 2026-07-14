@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% block title %}التقارير{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h3>التقارير</h3>
+    <p>عرض تقارير الشكاوى حسب الفترة والحالة مع اختيار الحقول المطلوبة.</p>
+  </div>
+</div>
+
+<div class="card p-3 mb-3">
+  <form method="post" id="reportForm">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label">نوع التقرير</label>
+        <select name="report_type" class="form-select">
+          {% for code, label in report_types.items() %}
+          <option value="{{ code }}" {% if report_type == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">من تاريخ</label>
+        <div class="date-field">
+          <input type="text" name="date_from" class="form-control date-input" value="{{ date_from }}" placeholder="dd/mm/yyyy">
+          <button class="btn btn-outline-primary date-picker-btn" type="button">📅</button>
+          <input type="date" class="native-date-input">
+        </div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">إلى تاريخ</label>
+        <div class="date-field">
+          <input type="text" name="date_to" class="form-control date-input" value="{{ date_to }}" placeholder="dd/mm/yyyy">
+          <button class="btn btn-outline-primary date-picker-btn" type="button">📅</button>
+          <input type="date" class="native-date-input">
+        </div>
+      </div>
+      <div class="col-md-3 d-grid">
+        <button class="btn btn-primary" type="submit">عرض التقرير</button>
+      </div>
+    </div>
+
+    <hr>
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+      <h6 class="m-0 fw-bold">اختيار حقول التقرير</h6>
+      <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-secondary" type="button" id="selectAllFields">تحديد الكل</button>
+        <button class="btn btn-outline-secondary" type="button" id="clearAllFields">إلغاء تحديد الكل</button>
+        <button class="btn btn-outline-secondary" type="button" id="restoreDefaultFields">استعادة الافتراضي</button>
+      </div>
+    </div>
+    <div class="row g-2 report-fields" data-defaults="{{ fields|selectattr('2')|map(attribute='0')|join(',') }}">
+      {% for code, label, default in fields %}
+      <div class="col-md-3 col-sm-6">
+        <label class="field-check">
+          <input class="form-check-input report-field" type="checkbox" name="fields" value="{{ code }}" data-default="{{ '1' if default else '0' }}" {% if code in selected_fields %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+  </form>
+</div>
+
+{% if show_results %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="stat-card"><div class="card-icon">▣</div><span>إجمالي الشكاوى ضمن الفترة</span><strong>{{ summary.total }}</strong></div></div>
+  <div class="col-md-4"><div class="stat-card success"><div class="card-icon">✓</div><span>الشكاوى المنجزة</span><strong>{{ summary.completed }}</strong></div></div>
+  <div class="col-md-4"><div class="stat-card danger"><div class="card-icon">!</div><span>الشكاوى غير المنجزة</span><strong>{{ summary.pending }}</strong></div></div>
+</div>
+
+<div class="card p-3">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h5 class="m-0 fw-bold">نتائج التقرير</h5>
+    <div class="d-flex gap-2">
+      <button class="btn btn-outline-success" type="submit" form="excelForm">تصدير Excel</button>
+      <button class="btn btn-outline-primary" type="submit" form="printForm" formtarget="_blank">طباعة PDF</button>
+    </div>
+  </div>
+
+  <form method="post" action="{{ url_for('reports.export_excel') }}" id="excelForm" class="d-none">
+    <input type="hidden" name="report_type" value="{{ report_type }}"><input type="hidden" name="date_from" value="{{ date_from }}"><input type="hidden" name="date_to" value="{{ date_to }}">
+    {% for field in selected_fields %}<input type="hidden" name="fields" value="{{ field }}">{% endfor %}
+  </form>
+  <form method="post" action="{{ url_for('reports.print_report') }}" id="printForm" class="d-none">
+    <input type="hidden" name="report_type" value="{{ report_type }}"><input type="hidden" name="date_from" value="{{ date_from }}"><input type="hidden" name="date_to" value="{{ date_to }}">
+    {% for field in selected_fields %}<input type="hidden" name="fields" value="{{ field }}">{% endfor %}
+  </form>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle report-table">
+      <thead><tr>{% for field in selected_fields %}<th>{{ field_labels[field] }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for complaint in complaints %}
+        <tr>{% for field in selected_fields %}<td>{{ complaint_value(complaint, field) }}</td>{% endfor %}</tr>
+        {% else %}
+        <tr><td colspan="{{ selected_fields|length }}" class="text-center text-muted py-4">لا توجد بيانات ضمن الفلاتر المحددة.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

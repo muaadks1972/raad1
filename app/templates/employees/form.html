@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'تعديل موظف' if employee else 'إضافة موظف' }}{% endblock %}
+{% block content %}
+<div class="page-header"><h3>{{ 'تعديل بيانات موظف' if employee else 'إضافة موظف' }}</h3><p>الاسم الثلاثي والجهة التنظيمية حقول إلزامية، والرقم الوظيفي اختياري لكن غير قابل للتكرار.</p></div>
+<div class="card"><div class="card-body"><form method="post" class="row g-3">
+  <div class="col-md-6"><label class="form-label">الاسم الثلاثي</label><input class="form-control" name="full_name" required value="{{ employee.full_name if employee else '' }}"></div>
+  <div class="col-md-6"><label class="form-label">الرقم الوظيفي</label><input class="form-control" name="employee_no" value="{{ employee.employee_no if employee else '' }}"></div>
+  <div class="col-md-6"><label class="form-label">الهاتف</label><input class="form-control" name="phone" value="{{ employee.phone if employee else '' }}"></div>
+  <div class="col-md-6"><label class="form-label">البريد الإلكتروني</label><input class="form-control" type="email" name="email" value="{{ employee.email if employee else '' }}"></div>
+  <div class="col-md-8"><label class="form-label">جهة ملاك الموظف</label><select class="form-select" name="organization_unit_id" required><option value="">اختر الجهة</option>{% for unit in units %}<option value="{{ unit.id }}" {% if employee and employee.organization_unit_id == unit.id %}selected{% endif %}>{{ unit.full_path() }}</option>{% endfor %}</select><div class="form-text">إذا كانت الجهة تحتوي فروعاً، يجب اختيار آخر فرع متوفر.</div></div>
+  <div class="col-md-4 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_active" id="active" {% if not employee or employee.is_active %}checked{% endif %}><label class="form-check-label" for="active">فعال</label></div></div>
+  <div class="col-12"><button class="btn btn-primary">حفظ</button><a class="btn btn-secondary" href="{{ url_for('employees.index') }}">رجوع</a></div>
+</form></div></div>
+{% endblock %}
